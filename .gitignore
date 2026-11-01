@@ -1,0 +1,4 @@
+.DS_Store
+*.log
+public/data/*.sqlite*
+public/data/leagues/
