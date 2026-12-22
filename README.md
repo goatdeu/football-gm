@@ -9,7 +9,8 @@ fictional and real leagues, single player in the browser and asynchronous multip
 
 | Path | What it is |
 |---|---|
-| `public/index.html` | The whole game (one file). Also works offline: just open it in a browser. |
+| `src/` | The game's source code, in 73 files. **Changes are made here.** |
+| `public/index.html` | The finished game (one file), built from `src/`. Also works offline: just open it in a browser. |
 | `public/api/` | The small PHP server for online leagues: accounts, leagues, team files, sims. |
 | `public/data/` | Where league files are stored (kept in a Docker volume on the server). |
 | `Dockerfile`, `docker-compose.yml` | How Coolify builds and runs the game together with its MariaDB database. |
@@ -32,7 +33,16 @@ DNS: an `A` record for the subdomain must point to the VPS IP (at INWX).
 | `MAIL_FROM` | Sender address for invites and password resets. Empty = no emails (you copy invite links yourself). |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` | Mailbox to send emails through (needed for emails in Docker). |
 
-## Updating the game
+## Changing the game with Claude Code
 
-Replace `public/index.html` (and `public/api/index.php` if it changed), commit, push. Coolify redeploys
+This repository has its own Claude Code agent. Open the repository in Claude Code and just say what you want, for example:
+
+- "Add a loan army feature: clubs can loan out several youngsters at once."
+- "Too many matches end 0-0. Check that and fix it."
+- "Test the online leagues and tell me what is broken."
+- "Release it."
+
+The lead agent (`football-gm`) starts by itself and calls in specialists for balance, screens, translations, the server and testing. To work without it, remove the `"agent"` line from `.claude/settings.json`.
+
+By hand: edit `src/`, run `npm run check`, commit (including `public/index.html`) and push to `main`. Coolify then rebuilds the site
 (automatically if auto-deploy is on, otherwise click **Redeploy**). Accounts, leagues and saves stay in the volumes.
