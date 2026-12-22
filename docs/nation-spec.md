@@ -74,7 +74,7 @@ addNation("hu", {
 
 ## Check before you finish
 
-Run: `cd /home/claude/fgm6 && node -e "const fs=require('fs');let s='';for(const f of ['src/01_data.js','src/01b_nations.js','YOURFILE'])s+=fs.readFileSync(f,'utf8')+'\n';s+=';module.exports={NATIONS,NATIONALITIES,NAME_POOLS,NAT_EXTRA,FOREIGN_MIX};';fs.writeFileSync('/tmp/chk_'+process.pid+'.js',s);const m=require('/tmp/chk_'+process.pid+'.js');console.log(Object.keys(m.NATIONS).length)"`
+Run: `node -e "const fs=require('fs');let s='';for(const f of ['src/01_data.js','src/01b_nations.js','YOURFILE'])s+=fs.readFileSync(f,'utf8')+'\n';s+=';module.exports={NATIONS,NATIONALITIES,NAME_POOLS,NAT_EXTRA,FOREIGN_MIX};';fs.writeFileSync('/tmp/chk_'+process.pid+'.js',s);const m=require('/tmp/chk_'+process.pid+'.js');console.log(Object.keys(m.NATIONS).length)"`
 (replace YOURFILE). It must run without errors. Then, for each of your codes, verify: NATIONS[code] exists
 with groups/tiers/patterns; NATIONALITIES[code] exists; NAME_POOLS[NATIONALITIES[code].pool] exists (for
 pools defined in OTHER batches — gr, ro, rs, al, ch, it, en — just make sure the code is spelled right);

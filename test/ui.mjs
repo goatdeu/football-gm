@@ -2,7 +2,7 @@
 //   npm run test:ui                  all setups
 //   npm run test:ui -- de-manager    one setup
 // Screenshots go to test/shots/ (not committed) — LOOK at them after a visual change.
-import { mkdirSync } from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { checker, root } from "./lib.mjs";
@@ -12,14 +12,23 @@ const T = checker("ui"); const shots = join(root, "test/shots"); mkdirSync(shots
 const SETUPS = [
   { id: "en-gm", lang: "en", role: "gm", w: 1300, h: 900 },
   { id: "de-manager", lang: "de", role: "manager", prestige: true, w: 390, h: 844 },
+  { id: "de-gm-phone", lang: "de", role: "gm", w: 390, h: 844 },
   { id: "nl-gmmgr", lang: "nl", role: "gmmgr", w: 1300, h: 900 }
 ].filter(s => !process.argv[2] || s.id === process.argv[2]);
-const srv = await startServer(8095); const url = srv ? srv.url + "/" : "file://" + join(root, "public/index.html");
-const br = await pw.chromium.launch();
+const srv = await startServer(); const url = srv ? srv.url + "/" : "file://" + join(root, "public/index.html");
+// use Playwright's own browser, or else any Chromium/Chrome that is already on this machine
+async function launch() {
+  const tries = [undefined, process.env.CHROME_PATH, "/opt/pw-browsers/chromium", "/usr/bin/chromium", "/usr/bin/google-chrome"].filter((x, i) => i === 0 || (x && existsSync(x)));
+  for (const executablePath of tries) { try { return await pw.chromium.launch({ executablePath }); } catch {} }
+  console.error("ui: NOT TESTED — no usable browser. Run: npx playwright install chromium (or set CHROME_PATH)"); srv?.stop(); process.exit(1);
+}
+const br = await launch();
 for (const s of SETUPS) {
   console.log(`\n— ${s.id} (${s.w}px)`);
   const ctx = await br.newContext({ viewport: { width: s.w, height: s.h } }); await ctx.route(/fonts\.(googleapis|gstatic)/, r => r.abort());
   await ctx.addInitScript(l => { if (!localStorage.getItem("fgm6_prefs")) localStorage.setItem("fgm6_prefs", JSON.stringify({ lang: l, liveFast: true })); }, s.lang);
+  // same random world every run, so a failure can be repeated; try others with: SEED=7 npm run test:ui
+  await ctx.addInitScript(n => { let s = n; Math.random = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }, +process.env.SEED || 2);
   const p = await ctx.newPage(); p.setDefaultTimeout(30000); const errs = []; p.on("pageerror", e => errs.push(String(e.stack || e.message).slice(0, 400))); p.on("dialog", d => d.dismiss());
   const click = async q => { await p.click(q); await p.waitForTimeout(150); };
   try {

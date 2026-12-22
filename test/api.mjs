@@ -2,7 +2,7 @@
 import { gzipSync } from "node:zlib";
 import { checker } from "./lib.mjs";
 import { startServer } from "./server.mjs";
-const T = checker("api"); const S = await startServer(8096);
+const T = checker("api"); const S = await startServer();
 if (!S) { console.log("api: SKIPPED — PHP is not installed here, so the online server was NOT tested"); process.exit(0); }
 const call = async (a, body, tok, q = "") => { const r = await fetch(`${S.url}/api/index.php?a=${a}${q}`, { method: body ? "POST" : "GET", headers: { ...(tok ? { "X-Auth": tok } : {}), ...(Buffer.isBuffer(body) ? {} : { "Content-Type": "application/json" }) }, body: body ? (Buffer.isBuffer(body) ? body : JSON.stringify(body)) : undefined }); const buf = Buffer.from(await r.arrayBuffer()); let j = null; try { j = JSON.parse(buf); } catch {} return { s: r.status, j, buf }; };
 try {
