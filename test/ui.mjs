@@ -5,6 +5,7 @@
 import { existsSync, mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { checker, root } from "./lib.mjs";
 import { startServer } from "./server.mjs";
 const require = createRequire(import.meta.url); let pw; try { pw = require("playwright"); } catch { try { pw = require(join(process.env.NODE_GLOBAL || "/opt/npm-tools/node_modules", "playwright")); } catch { console.log("ui: SKIPPED — Playwright is missing. Run: npm install && npx playwright install chromium"); process.exit(1); } }
@@ -15,7 +16,7 @@ const SETUPS = [
   { id: "de-gm-phone", lang: "de", role: "gm", w: 390, h: 844 },
   { id: "nl-gmmgr", lang: "nl", role: "gmmgr", w: 1300, h: 900 }
 ].filter(s => !process.argv[2] || s.id === process.argv[2]);
-const srv = await startServer(); const url = srv ? srv.url + "/" : "file://" + join(root, "public/index.html");
+const srv = await startServer(); const url = srv ? srv.url + "/" : pathToFileURL(join(root, "public/index.html")).href;
 // use Playwright's own browser, or else any Chromium/Chrome that is already on this machine
 async function launch() {
   const tries = [undefined, process.env.CHROME_PATH, "/opt/pw-browsers/chromium", "/usr/bin/chromium", "/usr/bin/google-chrome"].filter((x, i) => i === 0 || (x && existsSync(x)));

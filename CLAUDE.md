@@ -12,7 +12,9 @@ A football (soccer) management game in the spirit of OOTP. One HTML file runs th
 | `node tools/balance.mjs --seasons 3 --seeds 1,2` | realism report over several seasons |
 | `npm run serve` | the site on http://127.0.0.1:8099 with a local SQLite database, kept in `public/data/fgm.sqlite` (not committed) |
 
-First time in a new copy: `npm install && npx playwright install chromium` (in a cloud session `npm install` is enough if a browser is already there). The server tests need PHP with SQLite.
+First time in a new copy: `npm install && npx playwright install chromium` (in a cloud session `npm install` is enough if a browser is already there). The server tests need PHP with SQLite; without it they say SKIPPED.
+
+Martin's own PC runs Windows. If `node` is missing there, nothing can be built or tested: tell him, and offer `winget install OpenJS.NodeJS.LTS` (then restart Claude Code). Never hand-edit `public/index.html` as a way around it.
 
 ## Rules
 - **Edit `src/`, never `public/index.html`.** Build, and commit both: the server serves the built file.
