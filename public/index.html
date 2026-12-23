@@ -236,6 +236,9 @@ tr.r-gap td{border-top:2px solid var(--line)}
 .tok .nm{font-size:12px;font-weight:600;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.6);line-height:1.1;max-width:92px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tok .ps{font-size:10.5px;color:rgba(255,255,255,.8);font-family:var(--num)}
 .tok.sel .dot{outline:3px solid #ffd54a}
+.rolerow .rp{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .rolerow .rf{min-width:104px;text-align:right}
+.tacnote{justify-content:flex-start;gap:10px;align-items:flex-start} .tacnote>span:first-child{width:14px;flex-shrink:0;text-align:center;font-weight:700} .tacnote .info{color:var(--info)}
+@media (max-width:600px){.rolerow{flex-wrap:wrap;gap:6px} .rolerow .rp{flex:1 1 100%} .rolerow .rf{margin-left:auto}}
 .tok.weak .dot{border-color:#ffb4a8}
 
 /* modal & toast */
@@ -3983,7 +3986,138 @@ function autoXI(c, formation, avail, opts = {}) {
   const rest = avail.filter(p => !used.has(p.id) && !(lim && nF >= lim + 2 && isF(p))).sort((a, b) => b.ovr - a.ovr);
   const bench = []; const okB = p => !isF(p) || nF < lim + 2; const gk = rest.find(p => p.pos === "GK" && okB(p)); if (gk) { bench.push(gk); if (isF(gk)) nF++; }
   for (const p of rest) { if (bench.length >= 9) break; if (!bench.includes(p) && okB(p)) { bench.push(p); if (isF(p)) nF++; } }
-  return { xi: xi.map((p, i) => ({ p, pos: slots[i] })).filter(x => x.p), bench };
+  return { xi: xi.map((p, i) => ({ p, pos: slots[i], i })).filter(x => x.p), bench };
+}
+
+/* ---------- Tactics (v20): player roles, partnerships and match-ups ----------
+   A role moves a player's work between defence, midfield and attack (d/m/a, in %),
+   asks for certain attributes (w) and changes who shoots (sh) and who creates (as).
+   No setting is free: what it gains in one place it costs in another. */
+const PROLE = {
+  gk:  { label: "Goalkeeper", s: "GK", pos: ["GK"], desc: "Stays on the line. Safe with any defence." },
+  sk:  { label: "Sweeper-keeper", s: "SK", pos: ["GK"], w: { oneOnOnes: 3, distribution: 3, decisions: 2, composure: 2, pace: 1 }, desc: "Rushes out behind a high line. Risky when the defence sits deep." },
+  cd:  { label: "Central defender", s: "CD", pos: ["CB"], desc: "Marks, tackles, no frills." },
+  bpd: { label: "Ball-playing defender", s: "BPD", pos: ["CB"], w: { passing: 3, vision: 2, composure: 3, marking: 2, positioning: 2, tackling: 2 }, d: -.9, m: .9, desc: "Starts attacks from the back. Costs some solidity." },
+  nnd: { label: "No-nonsense defender", s: "NND", pos: ["CB"], w: { tackling: 4, marking: 4, heading: 3, strength: 3, aggression: 1 }, d: .9, m: -.9, desc: "Clears every ball. Solid, but gives possession away." },
+  fb:  { label: "Full-back", s: "FB", pos: ["RB", "LB"], desc: "Defends first, supports when it is safe." },
+  wb:  { label: "Attacking full-back", s: "AFB", pos: ["RB", "LB"], w: { pace: 3, stamina: 3, crossing: 3, dribbling: 2, workRate: 2, tackling: 1 }, d: -1.2, a: 1.2, as: 1.5, dr: .04, atk: 1, desc: "Bombs forward and crosses. Leaves space behind and tires faster." },
+  ifb: { label: "Inverted full-back", s: "IFB", pos: ["RB", "LB"], w: { passing: 3, decisions: 3, tackling: 3, positioning: 2, teamwork: 2, composure: 2 }, m: 1.2, a: -1.2, as: .6, hold: 1, desc: "Moves into midfield. More control, less width." },
+  dfb: { label: "Defensive full-back", s: "DFB", pos: ["RB", "LB"], w: { tackling: 4, marking: 4, positioning: 3, strength: 1, pace: 2 }, d: 1.2, a: -1.2, as: .5, desc: "Never crosses the halfway line." },
+  dm:  { label: "Defensive midfielder", s: "DM", pos: ["DM"], hold: 1, desc: "Screens the defence and keeps it simple." },
+  anc: { label: "Anchor", s: "ANC", pos: ["DM"], w: { positioning: 4, marking: 3, tackling: 3, strength: 2, decisions: 2 }, d: 1.3, m: -.6, a: -.7, hold: 1, desc: "Stands in front of the defence and never leaves." },
+  dlp: { label: "Deep playmaker", s: "DLP", pos: ["DM", "CM"], w: { passing: 4, vision: 4, composure: 2, firstTouch: 2, decisions: 3 }, m: 1.3, d: -1.3, as: 1.5, pm: 1, desc: "Every attack goes through this player. Weaker in the tackle." },
+  bwm: { label: "Ball winner", s: "BWM", pos: ["DM", "CM"], w: { tackling: 4, aggression: 2, workRate: 3, stamina: 2, strength: 2 }, d: 1.2, m: -.4, a: -.8, hold: 1, foul: 1.8, press: 2, dr: .02, desc: "Hunts the ball. Commits more fouls." },
+  cm:  { label: "Central midfielder", s: "CM", pos: ["CM"], desc: "A bit of everything." },
+  b2b: { label: "Box-to-box midfielder", s: "B2B", pos: ["CM"], w: { stamina: 4, workRate: 4, tackling: 2, longShots: 2, strength: 1.5, passing: 1.5 }, d: .4, a: .6, m: -.8, sh: 1.3, dr: .05, desc: "Helps in both penalty areas. Very tiring." },
+  run: { label: "Forward runner", s: "RUN", pos: ["CM"], w: { finishing: 2.5, longShots: 2.5, pace: 2, dribbling: 2.5, firstTouch: 2, positioning: 1.5 }, a: 1.3, d: -1.3, sh: 1.7, atk: 1, desc: "Breaks into the box. Leaves a hole in midfield." },
+  wm:  { label: "Wide midfielder", s: "WM", pos: ["RM", "LM"], desc: "Works the whole flank." },
+  wg:  { label: "Winger", s: "W", pos: ["RM", "LM", "RW", "LW"], w: { crossing: 4, pace: 4, dribbling: 3, agility: 2 }, a: .9, d: -.9, as: 1.5, sh: .7, desc: "Beats the full-back and crosses. Best with a strong header in the middle." },
+  dwg: { label: "Defensive winger", s: "DW", pos: ["RM", "LM", "RW", "LW"], w: { workRate: 4, stamina: 3, tackling: 3, teamwork: 2, pace: 2 }, d: 1.2, a: -1.2, press: 1, dr: .03, desc: "Doubles up on the opposing flank." },
+  am:  { label: "Attacking midfielder", s: "AM", pos: ["AM"], desc: "Links midfield and attack." },
+  apm: { label: "Playmaker", s: "PM", pos: ["CM", "AM"], w: { passing: 4, vision: 4, firstTouch: 3, dribbling: 2, decisions: 2 }, m: 1.1, d: -1.1, as: 1.6, sh: .7, pm: 1, desc: "Finds the killer pass. Does little defending." },
+  ss:  { label: "Second striker", s: "SS", pos: ["AM"], w: { finishing: 4, pace: 2, composure: 3, positioning: 3, dribbling: 2 }, a: 1.2, m: -1.2, sh: 1.6, as: .7, desc: "Arrives in the box to finish. Midfield loses a passer." },
+  fw:  { label: "Wide forward", s: "WF", pos: ["RW", "LW"], desc: "Runs, crosses and shoots." },
+  isf: { label: "Inside forward", s: "IF", pos: ["RW", "LW"], w: { finishing: 4, dribbling: 3, pace: 3, longShots: 2, composure: 2 }, a: .9, m: -.9, sh: 1.5, as: .7, desc: "Cuts inside to shoot. Needs a full-back who fills the flank." },
+  st:  { label: "Centre-forward", s: "CF", pos: ["ST"], desc: "Does whatever the attack needs." },
+  poa: { label: "Poacher", s: "POA", pos: ["ST"], w: { finishing: 5, positioning: 4, composure: 3, pace: 2 }, a: 1.1, m: -1.1, sh: 1.35, as: .5, desc: "Lives in the box. Invisible outside it." },
+  tgt: { label: "Target man", s: "TM", pos: ["ST"], w: { heading: 5, strength: 5, firstTouch: 2, finishing: 2, teamwork: 1 }, hd: 1.6, as: 1.3, target: 1, desc: "Wins the high balls and lays them off." },
+  prf: { label: "Pressing forward", s: "PF", pos: ["ST"], w: { workRate: 4, stamina: 4, aggression: 2, pace: 2, finishing: 3 }, d: 1, a: -1, press: 2, dr: .04, desc: "First defender. Helps the press, scores a little less." },
+  f9:  { label: "False nine", s: "F9", pos: ["ST"], w: { passing: 3, vision: 3, dribbling: 3, firstTouch: 3, finishing: 2 }, m: 1.3, a: -1.3, sh: .75, as: 1.9, desc: "Drops deep and drags defenders along. Others must score." }
+};
+const ROLES_AT = {}; for (const k in PROLE) for (const pos of PROLE[k].pos) (ROLES_AT[pos] = ROLES_AT[pos] || []).push(k);
+for (const pos in ROLES_AT) ROLES_AT[pos].sort((a, b) => (PROLE[a].w ? 1 : 0) - (PROLE[b].w ? 1 : 0));   // the plain role comes first
+/* how much better (or worse) a player is in a role than in the position as such */
+function roleDiff(p, pos, k) {
+  const w = PROLE[k].w; if (!w) return 0;
+  let e = PR_CACHE.get(p.id); if (!e) { e = {}; PR_CACHE.set(p.id, e); }
+  const key = "r" + pos + k; if (e[key] === undefined) { let s = 0, t = 0; for (const a in w) { s += (p.a[a] || 1) * w[a]; t += w[a]; } e[key] = s / t - prCached(p, pos); }
+  return e[key];
+}
+const roleF = (p, pos, k) => 1 + clamp(roleDiff(p, pos, k) * .004, -.05, .05);
+/* a sensible set of roles for this XI: what suits the players, kept in balance. list: [{p,pos}] */
+function autoRoles(list, tac) {
+  const M = (tac.mentality || 3) - 3, L = (tac.defLine || 3) - 3, P = (tac.pressing || 3) - 3; let hold = 0, pm = 0, wide = 0, poa = 0;
+  const pref = (k, pos) => { const r = PROLE[k]; let v = r.w ? -2.5 : 0;
+    v += M * ((r.a || 0) - (r.d || 0)) * .9 + P * (r.press || 0) * .7; if (k === "sk") v += L * 3 - 1;
+    if (r.hold && (pos === "DM" || pos === "CM") && !hold) v += 4; if (r.hold && hold && pos !== "RB" && pos !== "LB") v -= hold > 1 ? 15 : 3; if (k === "ifb" && hold > 1) v -= 15;
+    if (r.pm) v += pm ? -9 : 1.5; if (k === "poa" && poa) v -= 9; if (k === "wb" && wide && !hold) v -= 25; if (r.atk && pos === "CM" && !hold) v -= 4; return v; };
+  const out = new Array(list.length).fill(null); const ord = { DM: 0, CM: 1, AM: 2 };
+  const count = k => { const r = PROLE[k]; if (r.hold) hold++; if (r.pm) pm++; if (k === "wb") wide++; if (k === "poa") poa++; };
+  list.forEach((x, i) => { const k = tac.roles && tac.roles[x.i]; if (k && roleOk(k, x.pos)) { out[i] = k; count(k); } });   // roles picked by hand come first, the rest is built around them
+  list.map((x, i) => i).filter(i => !out[i]).sort((a, b) => (ord[list[a].pos] ?? 3) - (ord[list[b].pos] ?? 3)).forEach(i => {
+    const { p, pos } = list[i]; let best = ROLES_AT[pos][0], bs = -99; for (const k of ROLES_AT[pos]) { const s = roleDiff(p, pos, k) + pref(k, pos); if (s > bs) { bs = s; best = k; } }
+    out[i] = best; count(best);
+  });
+  return out;
+}
+const roleOk = (k, pos) => !!(PROLE[k] && PROLE[k].pos.includes(pos));
+/* partnerships: which roles help each other and which get in each other's way. on: [{pos,ro}] → [good?, d, m, a, text] */
+function partnerships(on) {
+  const out = []; const n = f => on.reduce((s, x) => s + (f(PROLE[x.ro] || {}, x) ? 1 : 0), 0); const has = k => on.some(x => x.ro === k);
+  const mids = on.filter(x => x.pos === "DM" || x.pos === "CM"); const hold = n(r => r.hold); const wbs = n((r, x) => x.ro === "wb");
+  for (const [w, b] of [["RW", "RB"], ["LW", "LB"]]) if (on.some(x => x.pos === w && x.ro === "isf") && on.some(x => x.pos === b && x.ro === "wb")) out.push([1, 0, 0, .9, "The inside forward cuts in, the attacking full-back fills the flank."]);
+  if (mids.some(x => PROLE[x.ro].pm) && mids.some(x => x.ro === "bwm" || x.ro === "anc")) out.push([1, .4, .8, 0, "A playmaker with a guard next to them: midfield is in balance."]);
+  if (has("poa") && (has("tgt") || has("f9"))) out.push([1, 0, 0, 1, "The poacher lives off the striker partner."]);
+  if (has("tgt") && n((r, x) => x.ro === "wg" || x.ro === "wb") >= 2) out.push([1, 0, 0, .9, "Plenty of crosses for the target man."]);
+  if (has("f9") && n((r, x) => x.ro === "isf" || x.ro === "ss" || x.ro === "run") >= 2) out.push([1, 0, 0, 1.2, "The false nine opens gaps and runners fill them."]);
+  if (wbs >= 2 && !hold) out.push([0, -1.6, 0, 0, "Both full-backs attack and nobody covers. Add an anchor or a ball winner."]);
+  if (mids.length && !hold && !mids.some(x => x.ro === "cm" || x.ro === "b2b")) out.push([0, -1.3, 0, 0, "Nobody holds in midfield. The defence is left alone."]);
+  if (hold >= 3) out.push([0, 0, -.6, -1.4, "Too many holding players. There is little going forward."]);
+  if (n(r => r.pm) >= 3) out.push([0, 0, -1.6, 0, "Too many playmakers want the same ball."]);
+  if (n((r, x) => x.ro === "poa") >= 2) out.push([0, 0, -.4, -1.3, "Two poachers wait for passes that nobody plays."]);
+  if (n((r, x) => (r.a || 0) >= .9 && x.pos !== "GK") >= 6) out.push([0, -1.8, 0, 0, "Too many players go forward at once."]);
+  return out;
+}
+/* what the coach does late in the game, by score */
+const LATE = {
+  lead: { keep: ["Carry on as before", {}], protect: ["Protect the lead", { mentality: -1, defLine: -1 }], shut: ["Shut up shop and waste time", { mentality: -2, defLine: -1, tempo: -2 }] },
+  trail: { keep: ["Carry on as before", {}], push: ["Push forward", { mentality: 1 }], all: ["All-out attack", { mentality: 2, pressing: 1, defLine: 1 }] }
+};
+const TAC_KEYS = ["mentality", "pressing", "tempo", "width", "defLine"];
+function lateTac(tac, diff, m) {
+  if (m < 70 || !diff) return tac; const L = diff > 0 ? LATE.lead[(tac.plan || {}).lead] : LATE.trail[(tac.plan || {}).trail]; if (!L) return tac;
+  const t = { ...tac }; for (const k in L[1]) t[k] = clamp((t[k] || 3) + L[1][k], 1, 5); return t;
+}
+/* one set of team qualities for match-ups; x: {p,pos,ro,cond} */
+function teamQ(on) {
+  const q = { cen: 0, wide: 0, cb: 0, st: 0 }; let ap = 0, an = 0, dp = 0, dn = 0, pr = 0, ca = 0, n = 0, wq = 0, wn = 0, wd = 0, wdn = 0; const hd = [], dh = [];
+  for (const x of on) {
+    const a = x.p.a, pos = x.pos; if (pos === "GK") continue; const cf = condFactor(x.cond ?? 95);
+    n++; pr += (a.workRate * .4 + a.stamina * .35 + a.aggression * .1 + a.teamwork * .15) * cf + ((PROLE[x.ro] || {}).press || 0) * 3; ca += a.passing * .4 + a.composure * .3 + a.firstTouch * .3; hd.push(a.heading * .7 + a.strength * .3);
+    if (pos === "CB") { q.cb++; dp += a.pace; dn++; dh.push(a.heading * .7 + a.strength * .3); }
+    else if (pos === "RB" || pos === "LB") { q.wide += .5; dp += a.pace; dn++; wd += a.tackling * .5 + a.pace * .5; wdn++; wq += (a.crossing * .5 + a.pace * .5) * .5; wn += .5; dh.push(a.heading * .7 + a.strength * .3); }
+    else if (pos === "DM" || pos === "CM" || pos === "AM") q.cen++;
+    else if (pos === "ST") { q.st++; ap += a.pace; an++; }
+    else { q.wide++; ap += a.pace; an++; wq += a.crossing * .4 + a.pace * .3 + a.dribbling * .3; wn++; }
+  }
+  const top = (l, k) => { l.sort((a, b) => b - a); const s = l.slice(0, k); return s.length ? s.reduce((a, b) => a + b, 0) / s.length : 45; };
+  q.pace = an ? ap / an : 55; q.dpace = dn ? dp / dn : 50; q.press = n ? pr / n : 50; q.calm = n ? ca / n : 50; q.wing = wn ? wq / wn : 50; q.wdef = wdn ? wd / wdn : 52; q.air = top(hd, 4); q.dair = top(dh, 4);
+  return q;
+}
+/* advantage of a over b, measured from what is normal between two teams (mid): 0 = ordinary, ±1 = clear, ±1.8 = extreme */
+const adv = (a, b, mid, s = 6) => clamp((a - b - mid) / s, -1.8, 1.8);
+const EDGE = { press: (q, r) => adv(q.press, r.calm, -4.5), pace: (q, r) => adv(q.pace, r.dpace, -2), calm: (q, r) => adv(q.calm, r.press, 6), wing: (q, r) => adv(q.wing, r.wdef, -2), air: (q, r) => adv(q.air, r.dair, 9) };
+/* effect of both teams' settings on one side: pos = midfield, vol = number of chances, open = quality of open-play chances, set = quality of set pieces */
+function matchUp(t, o, q, r, sk) {   // t,q: own tactics and qualities · o,r: the opponent's
+  const v = (x, k) => (x[k] || 3) - 3; const M = v(t, "mentality"), T = v(t, "tempo"), W = v(t, "width"), L = v(t, "defLine"); const oM = v(o, "mentality"); const oP = v(o, "pressing"), oL = v(o, "defLine");
+  const pressed = oP * (TK.p1 + TK.p2 * EDGE.press(r, q));
+  const pos = 1 - pressed + TK.l0 * L - TK.t0 * T - TK.w0 * W + TK.c0 * clamp(q.cen - r.cen, -2, 2);
+  const vol = (1 + TK.m1 * M) * (1 + TK.m2 * oM + (oM > 1 ? .02 : 0)) * (1 + TK.t1 * T) * (1 - TK.l1 * oL) * (1 + W * TK.w1 * EDGE.wing(q, r) + TK.w2 * clamp(q.wide - r.wide, -2, 2) - TK.b1 * (r.cb - 2)) * (1 - TK.p3 * oP);
+  const open = (1 + oL * (TK.l2 + TK.l3 * EDGE.pace(q, r))) * (1 + T * (-TK.t2 + TK.t3 * EDGE.pace(q, r) + TK.t4 * EDGE.calm(q, r))) * (1 + Math.max(0, T) * Math.max(0, oM) * TK.k1) * (1 + oP * TK.p4) * (1 + (q.st >= 2 ? (r.cb <= 2 ? .02 : -.02) : 0)) * (oL > 0 && sk ? 1 - .02 * oL : sk ? 1 + .02 : 1);
+  const A = (t.spAtk || 2) - 2, oA = (o.spAtk || 2) - 2;
+  return { pos: clamp(pos, .7, 1.3), vol: vol * (1 + TK.s2 * oA), open, set: 1 + A * (TK.s1 + TK.s3 * EDGE.air(q, r)) };
+}
+const TK = { p1: .009, p2: .018, p3: .013, p4: .02, l0: .008, l1: .03, l2: .037, l3: .035, t0: .007, t1: .05, t2: .035, t3: .025, t4: .02, w0: .004, w1: .035, w2: .022, b1: .02, c0: .013, m1: .07, m2: .062, k1: .02, s1: .09, s2: .012, s3: .22 };
+/* set-piece takers: the chosen player if on the pitch, otherwise the best one there */
+const TAKER = { pen: p => p.a.finishing + p.a.composure, fk: p => p.a.setPieces * 1.5 + p.a.longShots * .5, cor: p => p.a.crossing + p.a.setPieces };
+function takerOf(side, kind, on) { const want = side.tac.sp && side.tac.sp[kind]; let best = null, bs = -1; for (const x of on) { if (x.p.id === want) return x; const s = TAKER[kind](x.p); if (s > bs) { bs = s; best = x; } } return best; }
+/* keep only valid settings (team files, old saves, changed formations) */
+function cleanTactics(k, c) {
+  const F = FORMATIONS[k.formation]; const t = { formation: k.formation }; for (const s of TAC_KEYS) t[s] = clamp(Math.round(+k[s] || 3), 1, 5);
+  t.roles = {}; if (k.roles && typeof k.roles === "object") F.forEach((s, i) => { if (typeof k.roles[i] === "string" && Object.hasOwn(PROLE, k.roles[i]) && roleOk(k.roles[i], s[0])) t.roles[i] = k.roles[i]; });
+  t.sp = {}; for (const s in TAKER) { const id = k.sp && k.sp[s]; const p = typeof id === "string" && G.players[id]; if (p && p.clubId === c.id) t.sp[s] = id; }
+  t.plan = { lead: k.plan && typeof k.plan.lead === "string" && Object.hasOwn(LATE.lead, k.plan.lead) ? k.plan.lead : "keep", trail: k.plan && typeof k.plan.trail === "string" && Object.hasOwn(LATE.trail, k.plan.trail) ? k.plan.trail : "push" };
+  t.spAtk = clamp(Math.round(+k.spAtk || 2), 1, 3); t.mark = !!k.mark; return t;
 }
 
 /* ---------- Engine ---------- */
@@ -3991,7 +4125,7 @@ function sideUnits(side) {
   let gk = 0, def = 0, dw = 0, mid = 0, mw = 0, att = 0, aw = 0, pace = 0, pn = 0;
   const on = side.pl.filter(x => x.on);
   for (const x of on) {
-    const e = effFast(x.p, x.pos) * condFactor(x.cond) * moraleFactor(x.p.morale);
+    const e = effFast(x.p, x.pos) * condFactor(x.cond) * moraleFactor(x.p.morale) * (x.rf || 1) * (x.marked ? .94 : 1);
     x.eff = e;
     switch (x.pos) {
       case "GK": gk = e; break;
@@ -4008,7 +4142,10 @@ function sideUnits(side) {
   const n = on.length; const shortF = Math.pow(n / 11, .8);
   if (!gk) { const w = on.filter(x => x.pos !== "GK").sort((a, b) => a.eff - b.eff)[0]; gk = w ? w.eff * .35 : 20; }
   const m = side.mult * shortF;
-  side.u = { gk: gk * side.mult, def: (dw ? def / dw : 30) * m, mid: (mw ? mid / mw : 30) * m, att: (aw ? att / aw : 30) * m, pace: pn ? pace / pn : 55 };
+  let rd = 0, rm = side.marks ? -1.2 : 0, ra = 0; for (const x of on) { const r = PROLE[x.ro]; if (r) { rd += r.d || 0; rm += r.m || 0; ra += r.a || 0; } }
+  for (const c of partnerships(on)) { rd += c[1]; rm += c[2]; ra += c[3]; }
+  side.q = teamQ(on);
+  side.u = { gk: gk * side.mult, def: (dw ? def / dw : 30) * m * (1 + rd / 100), mid: (mw ? mid / mw : 30) * m * (1 + rm / 100), att: (aw ? att / aw : 30) * m * (1 + ra / 100), pace: pn ? pace / pn : 55 };
 }
 
 function pickWeighted(list, wfn) { return wpickArr(list, wfn); }
@@ -4018,13 +4155,16 @@ const ASSIST_W = { GK: .05, CB: .4, RB: 1.8, LB: 1.8, DM: 1, CM: 2.5, RM: 3, LM:
 function simulateMatch(f, H, A, ctx = {}) {
   const friendly = f.comp === "F"; const cup = f.comp === "C" || !!f.ko;
   const tiedNow = () => { if (!f.agg) return h.goals === a.goals; const th = h.goals + f.agg[0], ta = a.goals + f.agg[1]; if (th !== ta) return false; return f.awayGoals ? f.agg[0] === a.goals : true; };
-  const mk = (sel, club, tac, home, mult) => ({
+  const mk = (sel, club, tac, home, mult) => { const ro = autoRoles(sel.xi, tac); return ({
     club, tac, home, mult,
-    pl: sel.xi.map(({ p, pos }) => ({ p, pos, cond: p.cond, on: true, from: 0, to: null, r: 0, g: 0, a: 0, yc: 0, rc: 0, sh: 0, sot: 0, sv: 0, conc: 0, inj: false })),
+    pl: sel.xi.map((x, j) => ({ ...x, ro: ro[j] })).map(({ p, pos, ro }) => ({ p, pos, ro, rf: roleF(p, pos, ro), cond: p.cond, on: true, from: 0, to: null, r: 0, g: 0, a: 0, yc: 0, rc: 0, sh: 0, sot: 0, sv: 0, conc: 0, inj: false })),
     bench: sel.bench.slice(), subs: 0, goals: 0, st: { sh: 0, sot: 0, xg: 0, co: 0, fo: 0, yc: 0, rc: 0, possSum: 0 }
-  });
+  }); };
   const h = mk(H.sel, H.club, H.tac, !f.neutral, H.mult * (f.neutral ? 1 : 1.07));
   const a = mk(A.sel, A.club, A.tac, false, A.mult);
+  for (const [s, o] of [[h, a], [a, h]]) if (s.tac.mark) {   // man-marking: the opponent's best attacker gets a shadow
+    const star = o.pl.filter(x => ["ST", "AM", "RW", "LW", "RM", "LM"].includes(x.pos)).sort((x, y) => effFast(y.p, y.pos) - effFast(x.p, x.pos))[0]; if (star) { star.marked = true; s.marks = star; }
+  }
   const ev = [];
   const maxSubs = G.settings.subs ?? 5;
   const firstStoppage = rnd(0, 2), secondStoppage = rnd(2, 6);
@@ -4038,22 +4178,27 @@ function simulateMatch(f, H, A, ctx = {}) {
   const doShot = (att, def, m) => {
     const onA = att.pl.filter(x => x.on && x.pos !== "GK"); if (!onA.length) return;
     const t = R(); let type = "open";
-    const width = att.tac.width || 3;
-    if (t < .012 * RP.pen * (att === h ? 1 + RP.bias * 1.5 : 1 - RP.bias)) type = "pen"; else if (t < .15) type = "set"; else if (t < .15 + .1 + .02 * (width - 3)) type = "hdr"; else if (t < .45 + .03 * ((att.tac.mentality || 3) - 3)) type = "long";
+    const width = att.now.width || 3; const RO = x => PROLE[x.ro] || {}; const shW = x => (RO(x).sh || 1) * (x.marked ? .7 : 1), asW = x => (RO(x).as || 1) * (x.marked ? .7 : 1);
+    if (t < .012 * RP.pen * (att === h ? 1 + RP.bias * 1.5 : 1 - RP.bias)) type = "pen"; else if (t < .15) type = "set"; else if (t < .15 + .1 + .02 * (width - 3)) type = "hdr"; else if (t < .45 + .03 * ((att.now.mentality || 3) - 3)) type = "long";
+    if (type === "set" && R() < .2) type = "fk";
+    const corner = type === "set" ? takerOf(att, "cor", onA) : null;
     let shooter;
-    if (type === "hdr" || type === "set") shooter = pickWeighted(onA, x => (SHOOT_W[x.pos] + (x.pos === "CB" ? 1.4 : 0)) * Math.pow(x.p.a.heading / 50, 2));
-    else if (type === "long") shooter = pickWeighted(onA, x => (SHOOT_W[x.pos] * .6 + (["CM","AM","DM"].includes(x.pos) ? 1.5 : 0)) * Math.pow(x.p.a.longShots / 50, 2));
-    else if (type === "pen") shooter = onA.slice().sort((x, y) => (y.p.a.finishing + y.p.a.composure) - (x.p.a.finishing + x.p.a.composure))[0];
-    else shooter = pickWeighted(onA, x => SHOOT_W[x.pos] * Math.pow(x.p.a.finishing / 50, 1.6));
+    if (type === "hdr" || type === "set") shooter = pickWeighted(onA, x => x === corner ? 0 : (SHOOT_W[x.pos] + (x.pos === "CB" ? 1.4 : 0)) * Math.pow(x.p.a.heading / 50, 2) * (RO(x).hd || 1));
+    else if (type === "fk") shooter = takerOf(att, "fk", onA);
+    else if (type === "long") shooter = pickWeighted(onA, x => (SHOOT_W[x.pos] * .6 + (["CM","AM","DM"].includes(x.pos) ? 1.5 : 0)) * Math.pow(x.p.a.longShots / 50, 2) * shW(x));
+    else if (type === "pen") shooter = takerOf(att, "pen", onA);
+    else shooter = pickWeighted(onA, x => SHOOT_W[x.pos] * Math.pow(x.p.a.finishing / 50, 1.6) * shW(x));
+    if (!shooter) return;
     const P = shooter.p.a;
-    let skill = type === "hdr" ? P.heading * .7 + P.strength * .15 + P.positioning * .15 : type === "long" ? P.longShots * .8 + P.passing * .2 : type === "set" ? Math.max(P.heading * .8 + P.strength * .2, P.setPieces) : type === "pen" ? P.finishing * .5 + P.composure * .5 : P.finishing * .6 + P.composure * .25 + P.firstTouch * .15;
+    let skill = type === "hdr" ? P.heading * .7 + P.strength * .15 + P.positioning * .15 : type === "long" ? P.longShots * .8 + P.passing * .2 : type === "set" ? P.heading * .8 + P.strength * .2 : type === "fk" ? P.setPieces * .75 + P.longShots * .25 : type === "pen" ? P.finishing * .5 + P.composure * .5 : P.finishing * .6 + P.composure * .25 + P.firstTouch * .15;
     skill *= condFactor(shooter.cond);
     const gkx = def.pl.find(x => x.on && x.pos === "GK");
     const gkSkill = gkx ? (type === "pen" ? gkx.p.a.reflexes * .6 + gkx.p.a.oneOnOnes * .4 : effFast(gkx.p, "GK")) * condFactor(gkx.cond) : 25;
-    const base = { open: .12, hdr: .082, long: .031, set: .066, pen: .76 }[type];
+    const base = { open: .12, hdr: .082, long: .031, set: .07, fk: .06, pen: .76 }[type];
     const ratio = (att.u.att * .62 + att.u.mid * .38) / (def.u.def * .7 + def.u.mid * .3);
     let q = base * Math.pow(Math.max(20, skill) / 65, 1.6) * Math.pow(65 / Math.max(20, gkSkill), 1.1) * (type === "pen" ? 1 : Math.pow(ratio, .6));
-    const dl = def.tac.defLine || 3; if (type === "open") q *= 1 + .035 * (dl - 3) * ((att.u.pace - 60) / 20);
+    if (type === "open") q *= att.mu.open;
+    else if (type === "set") q *= att.mu.set * (corner ? Math.pow((corner.p.a.crossing + corner.p.a.setPieces) / 125, .5) : .85);
     q = clamp(q, .01, type === "pen" ? .92 : .6);
     att.st.sh++; att.st.xg += q; shooter.sh++;
     const soft = type === "pen" && R() < RP.err * .55 ? "soft" : undefined;
@@ -4062,9 +4207,9 @@ function simulateMatch(f, H, A, ctx = {}) {
     if (R() < q) {
       att.st.sot++; shooter.sot++; shooter.g++; att.goals++;
       let assister = null;
-      if (type !== "pen" && R() < (type === "set" ? .85 : .72)) {
+      if (type !== "pen" && type !== "fk" && R() < (type === "set" ? .85 : .72)) {
         const cand = onA.filter(x => x !== shooter);
-        if (cand.length) assister = pickWeighted(cand, x => ASSIST_W[x.pos] * Math.pow(((type === "hdr" || type === "set" ? x.p.a.crossing : x.p.a.passing) || 40) / 50, 1.5));
+        if (corner && R() < .7) assister = corner; else if (cand.length) assister = pickWeighted(cand, x => asW(x) * ASSIST_W[x.pos] * Math.pow(((type === "hdr" || type === "set" ? x.p.a.crossing : x.p.a.passing) || 40) / 50, 1.5));
         if (assister) assister.a++;
       }
       def.pl.forEach(x => { if (x.on) x.conc++; });
@@ -4080,7 +4225,7 @@ function simulateMatch(f, H, A, ctx = {}) {
 
   const doFoul = (side, m) => {
     const on = side.pl.filter(x => x.on); if (!on.length) return;
-    const fouler = pickWeighted(on, x => (x.pos === "GK" ? .1 : 1) * (x.p.a.aggression / 50) * (1 + (100 - x.p.per.temp) / 120));
+    const fouler = pickWeighted(on, x => (x.pos === "GK" ? .1 : 1) * (x.p.a.aggression / 50) * ((PROLE[x.ro] || {}).foul || 1) * (1 + (100 - x.p.per.temp) / 120));
     side.st.fo++;
     if (friendly) return;
     const card = R(); const cm = RP.cards * homeF(side);
@@ -4103,7 +4248,7 @@ function simulateMatch(f, H, A, ctx = {}) {
     if (!best) return false;
     side.bench.splice(side.bench.indexOf(best), 1);
     out.on = false; out.to = m;
-    side.pl.push({ p: best, pos, cond: best.cond, on: true, from: m, to: null, r: 0, g: 0, a: 0, yc: 0, rc: 0, sh: 0, sot: 0, sv: 0, conc: 0, inj: false, sub: true });
+    side.pl.push({ p: best, pos, ro: out.ro, rf: roleF(best, pos, out.ro), cond: best.cond, on: true, from: m, to: null, r: 0, g: 0, a: 0, yc: 0, rc: 0, sh: 0, sot: 0, sv: 0, conc: 0, inj: false, sub: true });
     side.subs++; ev.push({ m, t: "s", s: sideKey(side), p: best.id, out: out.p.id, x: reason });
     return true;
   };
@@ -4122,7 +4267,7 @@ function simulateMatch(f, H, A, ctx = {}) {
       const fw = side.bench.find(p => POS_GROUP[p.pos] === "FWD" || p.pos === "AM");
       if (d && fw) {
         side.bench.splice(side.bench.indexOf(fw), 1); d.on = false; d.to = m;
-        side.pl.push({ p: fw, pos: fw.pos === "AM" ? "AM" : "ST", cond: fw.cond, on: true, from: m, to: null, r: 0, g: 0, a: 0, yc: 0, rc: 0, sh: 0, sot: 0, sv: 0, conc: 0, inj: false, sub: true });
+        side.pl.push({ p: fw, pos: fw.pos === "AM" ? "AM" : "ST", ro: fw.pos === "AM" ? "am" : "st", rf: 1, cond: fw.cond, on: true, from: m, to: null, r: 0, g: 0, a: 0, yc: 0, rc: 0, sh: 0, sot: 0, sv: 0, conc: 0, inj: false, sub: true });
         side.subs++; ev.push({ m, t: "s", s: sideKey(side), p: fw.id, out: d.p.id, x: "attacking change" });
       }
     }
@@ -4132,25 +4277,26 @@ function simulateMatch(f, H, A, ctx = {}) {
   const runMinutes = (from, to, et) => {
     for (let m = from; m <= to; m++) {
       minute = m;
-      if ((m - from) % 5 === 0) { sideUnits(h); sideUnits(a); }
-      const mh = Math.pow(h.u.mid * (1 - .02 * ((a.tac.pressing || 3) - 3)), 2.2), ma = Math.pow(a.u.mid * (1 - .02 * ((h.tac.pressing || 3) - 3)), 2.2);
+      if ((m - from) % 5 === 0) {
+        sideUnits(h); sideUnits(a); h.now = lateTac(h.tac, h.goals - a.goals, m); a.now = lateTac(a.tac, a.goals - h.goals, m);
+        const sk = s => s.pl.some(x => x.on && x.ro === "sk"); h.mu = matchUp(h.now, a.now, h.q, a.q, sk(a)); a.mu = matchUp(a.now, h.now, a.q, h.q, sk(h));
+      }
+      const mh = Math.pow(h.u.mid * h.mu.pos, 2.2), ma = Math.pow(a.u.mid * a.mu.pos, 2.2);
       const possH = mh / (mh + ma); h.st.possSum += possH; a.st.possSum += 1 - possH;
       const rate = (side, opp, poss) => {
         const ratio = (side.u.att * .62 + side.u.mid * .38) / (opp.u.def * .7 + opp.u.mid * .3);
-        const ment = .82 + .09 * ((side.tac.mentality || 3) - 1); const oppOpen = 1 + .04 * ((opp.tac.mentality || 3) - 3);
-        const tempo = 1 + .04 * ((side.tac.tempo || 3) - 3); const line = 1 - .02 * ((opp.tac.defLine || 3) - 3);
-        return .14 * Math.pow(poss / .5, .8) * Math.pow(ratio, 1.25) * ment * oppOpen * tempo * line * (et ? .8 : 1);
+        return .14 * Math.pow(poss / .5, .8) * Math.pow(ratio, 1.25) * side.mu.vol * (et ? .8 : 1);
       };
       if (R() < rate(h, a, possH)) doShot(h, a, m);
       if (R() < rate(a, h, 1 - possH)) doShot(a, h, m);
-      for (const s of sides) if (R() < .12 * (1 + ((s.tac.pressing || 3) - 3) * .08)) doFoul(s, m);
+      for (const s of sides) if (R() < .12 * (1 + ((s.now.pressing || 3) - 3) * .08)) doFoul(s, m);
       // injuries
       if (!friendly) for (const s of sides) if (R() < .0018 * (ctx.injMult ? ctx.injMult[sideKey(s)] : 1)) {
         const on = s.pl.filter(x => x.on); const x = pickWeighted(on, y => (y.p.per.inj + 20) / 60 * (1.4 - y.cond / 100));
         if (x) { x.inj = true; ev.push({ m, t: "i", s: sideKey(s), p: x.p.id }); if (!subIn(s, x, m, "injury")) { x.on = false; x.to = m; } sideUnits(s); }
       }
       // condition drain
-      for (const s of sides) { const drain = (.26 + ((s.tac.pressing || 3) - 3) * .03) * (friendly ? .8 : 1); for (const x of s.pl) if (x.on) x.cond = Math.max(10, x.cond - drain * (1.35 - x.p.a.stamina / 100)); }
+      for (const s of sides) { const drain = (.26 + ((s.now.pressing || 3) - 3) * .035 + ((s.now.tempo || 3) - 3) * .012) * (friendly ? .8 : 1); for (const x of s.pl) if (x.on) x.cond = Math.max(10, x.cond - (drain + ((PROLE[x.ro] || {}).dr || 0)) * (1.35 - x.p.a.stamina / 100)); }
       if (!et && (m === 60 || m === 70 || m === 80)) { coachSubs(h, m, h.goals - a.goals); coachSubs(a, m, a.goals - h.goals); }
       if (friendly && m === 46) { coachSubs(h, m, 0); coachSubs(a, m, 0); }
     }
@@ -4168,7 +4314,7 @@ function simulateMatch(f, H, A, ctx = {}) {
   if (cup && tiedNow()) { et = true; runMinutes(total + 1, total + 30, true); total += 30; }
   if (cup && tiedNow()) {
     pens = [0, 0];
-    const takers = s => s.pl.filter(x => x.on).sort((x, y) => (y.p.a.finishing + y.p.a.composure) - (x.p.a.finishing + x.p.a.composure));
+    const takers = s => { const first = s.tac.sp && s.tac.sp.pen; return s.pl.filter(x => x.on).sort((x, y) => (y.p.id === first) - (x.p.id === first) || TAKER.pen(y.p) - TAKER.pen(x.p)); };
     const th = takers(h), ta = takers(a); const gkH = h.pl.find(x => x.on && x.pos === "GK"), gkA = a.pl.find(x => x.on && x.pos === "GK");
     const kick = (tk, gk) => R() < clamp(.76 + (tk.p.a.composure - 60) / 250 - ((gk ? gk.p.a.reflexes : 40) - 60) / 300, .45, .92);
     for (let i = 0; i < 5; i++) { if (kick(th[i % th.length], gkA)) pens[0]++; if (kick(ta[i % ta.length], gkH)) pens[1]++; }
@@ -4213,11 +4359,12 @@ function liveApply(side, dec, m, ev, maxSubs, sideKey) {
     side.mult *= 1 + fx; dec.fx = fx;
   }
   if (dec.ment) side.tac = { ...side.tac, mentality: dec.ment };
+  if (dec.tac) { const t = { ...side.tac }; for (const k of TAC_KEYS) if (dec.tac[k]) t[k] = clamp(Math.round(+dec.tac[k]), 1, 5); side.tac = t; }
   for (const s of dec.subs || []) {
     if (side.subs >= maxSubs) break;
     const out = side.pl.find(x => x.on && x.p.id === s.out); const inn = side.bench.find(p => p.id === s.in); if (!out || !inn) continue;
     side.bench.splice(side.bench.indexOf(inn), 1); out.on = false; out.to = m - 1;
-    side.pl.push({ p: inn, pos: out.pos, cond: inn.cond, on: true, from: m - 1, to: null, r: 0, g: 0, a: 0, yc: 0, rc: 0, sh: 0, sot: 0, sv: 0, conc: 0, inj: false, sub: true });
+    side.pl.push({ p: inn, pos: out.pos, ro: out.ro, rf: roleF(inn, out.pos, out.ro), cond: inn.cond, on: true, from: m - 1, to: null, r: 0, g: 0, a: 0, yc: 0, rc: 0, sh: 0, sot: 0, sv: 0, conc: 0, inj: false, sub: true });
     side.subs++; ev.push({ m: m - 1, t: "s", s: sideKey(side), p: inn.id, out: out.p.id, x: "half-time change" });
   }
   sideUnits(side);
@@ -4246,11 +4393,24 @@ function coachFormation(c) {
   c._cf = { k: key, hc: hc && hc.id, f: best };
   return best;
 }
+/* qualities of a club's likely XI, worked out once per sim */
+let TP_CACHE = { k: "", m: new Map() };
+function teamProfile(c) {
+  const k = G.meta.fileId + ":" + G.meta.simNo + ":" + G.cal.date; if (TP_CACHE.k !== k) TP_CACHE = { k, m: new Map() };
+  if (!TP_CACHE.m.has(c.id)) TP_CACHE.m.set(c.id, teamQ(autoXI(c, coachFormation(c), availableFor(c, "L"), { comp: "L" }).xi));
+  return TP_CACHE.m.get(c.id);
+}
 function coachTacticsFor(c, opp) {
   const hc = headCoach(c);
   const t = hc ? { ...(STYLES[hc.style] || STYLES.Possession).t } : { mentality: 3, pressing: 3, tempo: 3, width: 3, defLine: 3 };
   t.formation = coachFormation(c);
   if (opp) { const d = squadStrength(opp.id) - squadStrength(c.id); if (d > 5) t.mentality = Math.max(1, t.mentality - 1); if (d < -6) t.mentality = Math.min(5, t.mentality + 1); }
+  t.plan = { lead: t.mentality <= 2 ? "protect" : "keep", trail: "push" }; t.spAtk = 2;
+  if (opp && hc && hc.a.tactics >= 55 && G.clubs[c.id] && G.clubs[opp.id]) {   // a good tactician reads the opponent
+    const q = teamProfile(c), r = teamProfile(opp); const run = EDGE.pace(r, q), pr = EDGE.press(q, r), wing = EDGE.wing(q, r);
+    if (run > .8) t.defLine = Math.max(1, t.defLine - 1); if (pr > .8) t.pressing = Math.min(5, t.pressing + 1); else if (pr < -.8) t.pressing = Math.max(1, t.pressing - 1);
+    if (wing > .8) t.width = Math.min(5, t.width + 1); if (EDGE.air(q, r) > .8) t.spAtk = 3;
+  }
   return t;
 }
 function coachTrainingChoice(c, date) {
@@ -4331,16 +4491,17 @@ function prepareSide(c, opp, f) {
   const refusals = [];
   let gmTouched = false;
   if (human && c.control.tactics === "gm") {
-    const want = c.tactics;
+    const want = FORMATIONS[c.tactics.formation] ? cleanTactics(c.tactics, c) : cleanTactics(coachT, c);
+    tac.sp = want.sp;
     if (want.formation && want.formation !== coachT.formation && FORMATIONS[want.formation]) {
       const r = coachAccepts(c, "formation");
       if (r.ok) { tac.formation = want.formation; recordIntervention(c, "formation", interventionCost(c, "formation"), "Formation " + want.formation); gmTouched = true; }
       else { refusals.push(r.why); c.coachRel = clamp(c.coachRel - 1, 0, 100); }
     }
-    const diff = ["mentality","pressing","tempo","width","defLine"].reduce((s, k) => s + Math.abs((want[k] || 3) - (coachT[k] || 3)), 0);
+    const diff = ["mentality","pressing","tempo","width","defLine"].reduce((s, k) => s + Math.abs((want[k] || 3) - (coachT[k] || 3)), 0) + Object.keys(want.roles).length * .25 + (want.plan.lead !== coachT.plan.lead ? .5 : 0) + (want.plan.trail !== coachT.plan.trail ? .5 : 0) + (want.mark ? .5 : 0) + (want.spAtk !== coachT.spAtk ? .25 : 0);
     if (diff > 0) {
       const r = coachAccepts(c, "tactics");
-      if (r.ok) { for (const k of ["mentality","pressing","tempo","width","defLine"]) tac[k] = want[k] || 3; recordIntervention(c, "tactics", interventionCost(c, "tactics", diff), "Tactical sliders"); gmTouched = true; }
+      if (r.ok) { for (const k of ["mentality","pressing","tempo","width","defLine"]) tac[k] = want[k] || 3; Object.assign(tac, { plan: want.plan, spAtk: want.spAtk, mark: want.mark }); if (tac.formation === want.formation) tac.roles = want.roles; recordIntervention(c, "tactics", interventionCost(c, "tactics", diff), "Tactical instructions"); gmTouched = true; }
       else refusals.push(r.why);
     }
   }
@@ -8724,7 +8885,7 @@ function goalSentence(f) {
   goals.slice(0, 6).forEach((g, i) => {
     if (g.s === "h") hs++; else as++;
     const p = player(g.p); const a = g.as ? player(g.as) : null; const team = cn(g.s === "h" ? f.h : f.a);
-    const how = g.x === "pen" ? " from the penalty spot" : g.x === "hdr" ? " with a header" : g.x === "long" ? " from distance" : g.x === "set" ? " from a set piece" : "";
+    const how = g.x === "pen" ? " from the penalty spot" : g.x === "hdr" ? " with a header" : g.x === "long" ? " from distance" : g.x === "set" ? " from a set piece" : g.x === "fk" ? " with a direct free kick" : "";
     const setup = a ? `, set up by ${pname(a)}` : "";
     const lead = i === 0 ? `${pname(p)} opened the scoring for ${team} after ${minuteStr(g.m)} minutes${how}${setup}.` :
       hs === as ? `${pname(p)} levelled for ${team} on ${minuteStr(g.m)}${how}${setup}.` :
@@ -9423,6 +9584,71 @@ A.loanOut = d => { const c = viewerClub(); const p = G.players[d.id]; addOrder(c
 A.loanIn = d => { const c = viewerClub(); addOrder(c, { t: "loanIn", pid: d.id, share: .7 }); touch(); toast("Loan request added — resolves at the next sim"); refreshModal(); renderTop(); };
 A.releaseP = d => { const p = G.players[d.id]; const comp = p.con ? Math.round(p.con.wage * 52 * Math.max(0, contractYears(p) - .5) * .5) : 0; confirmBox("Release " + esc(pname(p)) + "?", `He leaves as a free agent at the next sim. Settlement: about <b>${fmtMoney(comp)}</b> (half of his remaining wages).`, "Add release order", () => { addOrder(viewerClub(), { t: "release", pid: p.id }); touch(); toast("Release order added"); renderTop(); }, true); };
 
+/* ---------- Tactics panels (v20): roles, set pieces, game plan, match-up report ---------- */
+const TAC_HINT = {
+  mentality: "Attacking means more chances for both teams.", pressing: "High pressing hurts shaky passers. It costs energy and leaves gaps.",
+  tempo: "Fast play creates more chances but is less accurate. Suits quick forwards.", width: "Wide suits strong wingers. Narrow gives a touch more control.",
+  defLine: "A high line allows fewer chances. Dangerous against quick forwards."
+};
+const editTac = () => { const c = viewerClub(); c.tactics = cleanTactics(c.tactics, c); return c; };
+/* XI as [{p,pos,i,ro}] with the roles that will be used */
+function xiRoles(c, xi, formation, tac) {
+  const list = xi.map((p, i) => ({ p, pos: FORMATIONS[formation][i][0], i })).filter(x => x.p); const auto = autoRoles(list, tac);
+  return list.map((x, j) => { const k = tac.roles && tac.roles[x.i]; const own = !!k && roleOk(k, x.pos); return { ...x, ro: auto[j], own }; });
+}
+const fitBadge = (p, pos, k) => { if (!PROLE[k].w) return '<span class="badge">Standard</span>'; const d = roleDiff(p, pos, k); return d >= 3 ? '<span class="badge acc">Great fit</span>' : d >= 0 ? '<span class="badge info">Good fit</span>' : d >= -4 ? '<span class="badge">Fair fit</span>' : '<span class="badge warn">Poor fit</span>'; };
+const roleFx = k => { const r = PROLE[k]; const one = (v, l) => v ? `<span class="small ${v > 0 ? "good" : "bad"}">${v > 0 ? "▲" : "▼"} <span>${l}</span></span>` : ""; return [one(r.d, "Defence"), one(r.m, "Midfield"), one(r.a, "Attack"), r.dr ? '<span class="small warn">▼ <span>Energy</span></span>' : ""].filter(Boolean).join(" "); };
+function rolesPanel(c, list, edit) {
+  return `<section class="panel"><div class="panel-h"><h3>Player roles</h3>${edit && list.some(x => x.own) ? '<button class="btn sm ghost" data-a="rolesAuto">Let the staff choose</button>' : ""}</div>
+    <div class="list">${list.map(x => `<div class="li rolerow"><span class="rp">${posChip(x.pos)} ${plink(x.p, { short: 1 })}</span>${edit ? `<button class="btn sm" data-a="roleWin" data-i="${x.i}" data-id="${x.p.id}" data-ro="${x.ro}"><span>${PROLE[x.ro].label}</span></button>` : `<span class="small">${PROLE[x.ro].label}</span>`}<span class="rf">${fitBadge(x.p, x.pos, x.ro)}</span></div>`).join("")}</div>
+    <p class="tiny muted" style="margin:10px 0 0">${edit ? "Tap a role to compare the alternatives. Roles you haven't picked are chosen by the staff to suit the player." : "Roles are chosen by the staff to suit each player."}</p></section>`;
+}
+A.roleWin = d => showModal(() => {
+  const c = viewerClub(), i = +d.i, p = G.players[d.id], pos = FORMATIONS[c.tactics.formation][i][0]; const own = (c.tactics.roles || {})[i];
+  return { title: `<h2>${esc(pname(p))}</h2>`, sub: posLong(pos), size: "narrow", body: `<div class="stack2">${ROLES_AT[pos].map(k => `<button class="choice lchoice ${d.ro === k ? "on" : ""}" data-a="roleSet" data-i="${i}" data-k="${k}"><span class="between"><span class="t">${PROLE[k].label}</span>${fitBadge(p, pos, k)}</span><span class="d">${PROLE[k].desc}</span>${roleFx(k) ? `<span class="row" style="gap:4px 12px;margin-top:4px">${roleFx(k)}</span>` : ""}</button>`).join("")}</div>`,
+    foot: `${own ? `<button class="btn ghost" data-a="roleSet" data-i="${i}" data-k="">Let the staff choose</button>` : ""}<button class="btn" data-a="close">Close</button>` };
+});
+A.roleSet = d => { const c = editTac(); if (d.k) c.tactics.roles[d.i] = d.k; else delete c.tactics.roles[d.i]; touch(); closeModal(); rerender(); };
+A.rolesAuto = () => { const c = editTac(); c.tactics.roles = {}; touch(); rerender(); };
+C.tacStyle = el => { const s = STYLES[el.value]; if (!s) return; const c = editTac(); Object.assign(c.tactics, s.t); touch(); rerender(); };
+C.tacPlan = el => { const c = editTac(); c.tactics.plan[el.dataset.k] = el.value; touch(); rerender(); };
+C.taker = el => { const c = editTac(); if (el.value) c.tactics.sp[el.dataset.k] = el.value; else delete c.tactics.sp[el.dataset.k]; touch(); rerender(); };
+C.spAtk = el => { const c = editTac(); c.tactics.spAtk = +el.value; touch(); rerender(); };
+C.tacMark = el => { const c = editTac(); c.tactics.mark = el.checked; touch(); rerender(); };
+function planPanel(c, list, tac, edit) {
+  const dis = edit ? "" : "disabled"; const sel = (attr, opts, cur) => `<select ${edit ? attr : dis}>${opts.map(([v, l]) => `<option value="${v}" ${String(cur) === String(v) ? "selected" : ""}>${l}</option>`).join("")}</select>`;
+  const taker = (k, l) => { const ps = list.filter(x => x.pos !== "GK").map(x => x.p).sort((a, b) => TAKER[k](b) - TAKER[k](a)); const cur = (tac.sp || {})[k]; const r = p => Math.round(TAKER[k](p) / 2); if (cur && G.players[cur] && !ps.some(p => p.id === cur)) ps.push(G.players[cur]);
+    return `<label class="f">${l}<select ${edit ? `data-c="taker" data-k="${k}"` : dis}><option value="">Best on the pitch</option>${ps.map(p => `<option value="${p.id}" ${cur === p.id ? "selected" : ""}>${esc(pname(p))} · ${r(p)}</option>`).join("")}</select></label>`; };
+  return `<section class="panel"><div class="panel-h"><h3>Game plan</h3></div><div class="stack">
+      <label class="f">When we lead after 70 minutes${sel('data-c="tacPlan" data-k="lead"', Object.entries(LATE.lead).map(([k, v]) => [k, v[0]]), (tac.plan || {}).lead || "keep")}</label>
+      <label class="f">When we trail after 70 minutes${sel('data-c="tacPlan" data-k="trail"', Object.entries(LATE.trail).map(([k, v]) => [k, v[0]]), (tac.plan || {}).trail || "push")}</label>
+      <label class="check"><input type="checkbox" ${tac.mark ? "checked" : ""} ${edit ? 'data-c="tacMark"' : dis}> Man-mark their best attacker (costs us some midfield control)</label></div>
+    <h3 style="margin:18px 0 8px">Set pieces</h3><div class="stack">${taker("pen", "Penalties")}${taker("fk", "Free kicks")}${taker("cor", "Corners")}
+      <label class="f">Players forward at corners${sel('data-c="spAtk"', [[1, "Few — safe against counter-attacks"], [2, "Normal"], [3, "Many — good if we are strong in the air"]], tac.spAtk || 2)}</label></div></section>`;
+}
+/* plain-language check of the own set-up, and against the next opponent */
+function tacReport(c, list, tac) {
+  const out = partnerships(list).map(x => [x[0], x[4]]); const v = k => (tac[k] || 3) - 3; const q = teamQ(list);
+  const nf = G.fixtures.find(f => !f.played && f.comp !== "F" && (f.h === c.id || f.a === c.id)); const opp = nf && G.clubs[nf.h === c.id ? nf.a : nf.h]; const vs = [];
+  let form = null;
+  if (opp) {
+    const r = teamProfile(opp); const add = (g, t) => vs.push([g, t]);
+    for (let i = G.fixtures.length - 1; i >= 0; i--) { const f = G.fixtures[i]; if (f.played && f.res && f.res.form && f.comp !== "F" && (f.h === opp.id || f.a === opp.id)) { form = f.res.form[f.h === opp.id ? "h" : "a"]; break; } }
+    const run = EDGE.pace(r, q), pr = EDGE.press(q, r), wing = EDGE.wing(q, r), our = EDGE.pace(q, r), air = EDGE.air(q, r), calm = EDGE.press(r, q);
+    if (run > .6) add(v("defLine") > 0 ? 0 : 1, v("defLine") > 0 ? "Their forwards are much quicker than our defence. A high line is dangerous." : "Their forwards are quick. Our line is not too high, that is right."); else if (run < -.6 && v("defLine") <= 0) add(2, "Their forwards are slow. We could push the defensive line up.");
+    if (pr > .6) add(v("pressing") > 0 ? 1 : 2, v("pressing") > 0 ? "They are shaky on the ball. Our pressing will hurt them." : "They are shaky on the ball. More pressing would hurt them."); else if (pr < -.6 && v("pressing") > 0) add(0, "They pass their way out of pressing. We would run for nothing.");
+    if (wing > .6) add(v("width") > 0 ? 1 : 2, v("width") > 0 ? "Our wide players are better than their full-backs. Playing wide is right." : "Our wide players are better than their full-backs. We could play wider."); else if (wing < -.6 && v("width") > 0) add(0, "Their full-backs have our wide players under control. Playing wide brings little.");
+    if (our > .6 && v("tempo") <= 0) add(2, "Our forwards are quicker than their defence. A faster tempo would help."); else if (our < -.6 && v("tempo") > 0) add(0, "Our forwards can't outrun their defence. A fast tempo wastes the ball.");
+    if (air > .7) add((tac.spAtk || 2) === 3 ? 1 : 2, (tac.spAtk || 2) === 3 ? "We are stronger in the air. Many players forward at corners is right." : "We are stronger in the air. Send more players forward at corners."); else if (air < -.7 && tac.spAtk === 3) add(0, "They are stronger in the air. Sending many players forward at corners is a risk.");
+    if (calm > .6 && v("tempo") < 0) add(0, "They press hard and our passers are not calm enough for a patient game.");
+    const d = squadStrength(opp.id) - squadStrength(c.id); if (d > 4 && v("mentality") > 0) add(0, "They have the better squad. Attacking openly plays into their hands."); if (d < -4 && v("mentality") < 0) add(2, "We have the better squad. We could attack more.");
+  }
+  const line = ([g, t]) => `<div class="li small tacnote"><span class="${g === 1 ? "good" : g === 2 ? "info" : "bad"}" aria-hidden="true">${g === 1 ? "✓" : g === 2 ? "→" : "!"}</span><span>${t}</span></div>`;
+  const tired = list.length ? list.reduce((s, x) => s + x.p.cond, 0) / list.length : 100; if (tired < 82 && v("pressing") > 0) out.push([0, "The team is tired. High pressing will cost even more energy."]);
+  return `<div class="cols c2"><div><h3 style="margin:0 0 6px">Our set-up</h3><div class="list">${out.map(line).join("") || '<div class="small muted" style="padding:8px 0">Balanced. No special partnerships and no weak spots.</div>'}</div></div>
+    <div><h3 style="margin:0 0 6px">Next opponent</h3>${opp ? `<div class="small ink2" style="margin-bottom:4px">${clink(opp.id)}${form ? ` · <span>Last formation:</span> <b class="num">${esc(form)}</b>` : ""}</div><div class="list">${vs.map(line).join("") || '<div class="small muted" style="padding:8px 0">No clear strengths or weaknesses to aim at.</div>'}</div>` : '<div class="small muted">No match scheduled.</div>'}</div></div>`;
+}
+
 /* ---------- Tactics & coach ---------- */
 VIEWS.tactics = () => {
   const c = viewerClub(); const hc = headCoach(c); const acts = myClubActs();
@@ -9440,12 +9666,12 @@ VIEWS.tactics = () => {
     const mode = c.control[kind];
     const pc = Math.round(complianceChance(c, kind === "tactics" ? "formation" : kind) * 100);
     const cost = interventionCost(c, kind === "tactics" ? "formation" : kind);
-    return `<div class="li" style="align-items:flex-start"><div style="max-width:60%"><b>${label}</b><div class="small muted">${desc}</div>${hard ? `<div class="small bad" style="margin-top:4px">${esc(hard)}</div>` : mode === "gm" && hc && !hc.human ? `<div class="small warn" style="margin-top:4px">Coach follows your call about ${pc}% of the time. Each ${kind === "training" ? "sim he disagrees" : "match"} costs about ${cost} relationship.</div>` : ""}</div>
+    return `<div class="li" style="align-items:flex-start;flex-wrap:wrap;gap:8px"><div style="flex:1 1 200px"><b>${label}</b><div class="small muted">${desc}</div>${hard ? `<div class="small bad" style="margin-top:4px">${esc(hard)}</div>` : mode === "gm" && hc && !hc.human ? `<div class="small warn" style="margin-top:4px">Coach follows your call about ${pc}% of the time. Each ${kind === "training" ? "sim he disagrees" : "match"} costs about ${cost} relationship.</div>` : ""}</div>
       <div class="btn-group">${[["coach", playerCoaches(c) ? "Assistant decides" : "Coach decides"], ["gm", "I decide"]].map(([v, l]) => `<button class="${mode === v ? "on" : ""}" ${acts ? `data-a="setControl" data-k="${kind}" data-v="${v}"` : "disabled"}>${l}</button>`).join("")}</div></div>`;
   };
   const tok = (p, slot, i) => { const [pos, x, y] = slot; const col = c.colors; const v = p ? Math.round(effAt(p, pos)) : 0; const weak = p && posFam(p, pos) < .75;
-    return `<div class="tok ${weak ? "weak" : ""}" style="left:${x}%;top:${100 - y}%" ${acts && c.control.lineup === "gm" ? `data-a="pickSlot" data-i="${i}"` : p ? `data-a="player" data-id="${p.id}"` : ""}><div class="dot" style="background:${col[0]};color:${luma(col[0]) > .6 ? "#1b1b1b" : "#fff"}">${p ? v : "?"}</div><div class="nm">${p ? esc(p.ln) : "Empty"}</div><div class="ps">${p && p.num && G.settings.squadNumbers !== false ? p.num + " · " : ""}${pos}</div></div>`; };
-  const slots = FORMATIONS[formation];
+    return `<div class="tok ${weak ? "weak" : ""}" style="left:${x}%;top:${100 - y}%" ${acts && c.control.lineup === "gm" ? `data-a="pickSlot" data-i="${i}"` : p ? `data-a="player" data-id="${p.id}"` : ""}><div class="dot" style="background:${col[0]};color:${luma(col[0]) > .6 ? "#1b1b1b" : "#fff"}">${p ? v : "?"}</div><div class="nm">${p ? esc(p.ln) : "Empty"}</div><div class="ps">${p && p.num && G.settings.squadNumbers !== false ? p.num + " · " : ""}<span>${pos}</span>${(r => r && PROLE[r.ro].w ? " · " + PROLE[r.ro].s : "")(roles.find(x => x.i === i))}</div></div>`; };
+  const slots = FORMATIONS[formation]; const tacNow = tacGM ? c.tactics : ct; const roles = xiRoles(c, xi, formation, tacNow); const tacEdit = tacGM && acts;
   const benchIds = c.control.lineup === "gm" && c.lineup && c.lineup.bench ? c.lineup.bench : autoXI(c, formation, avail, { comp: "L" }).bench.map(p => p.id);
   const sliders = [["mentality", "Mentality", "Defensive", "Attacking"], ["pressing", "Pressing", "Sit off", "Press high"], ["tempo", "Tempo", "Patient", "Fast"], ["width", "Width", "Narrow", "Wide"], ["defLine", "Defensive line", "Deep", "High"]];
   const fams = Object.entries(c.fam).sort((a, b) => b[1] - a[1]).slice(0, 5);
@@ -9477,7 +9703,8 @@ VIEWS.tactics = () => {
     </section>
     <section class="panel"><div class="panel-h"><h3>${tacGM ? "Your tactics" : "The coach's tactics"}</h3>${!tacGM ? `<span class="small muted">${esc(hc ? hc.style : "Default")}</span>` : ""}</div>
       <label class="f" style="margin-bottom:12px">Formation<select ${tacGM && acts ? 'data-c="formation"' : "disabled"}>${Object.keys(FORMATIONS).map(f => `<option ${f === formation ? "selected" : ""}>${f}</option>`).join("")}</select></label>
-      ${sliders.map(([k, l, lo, hi]) => { const v = tacGM ? c.tactics[k] : ct[k]; return `<div style="margin-bottom:10px"><div class="between small"><span class="ink2">${l}</span><span class="tiny muted">${hc ? (playerCoaches(c) ? "Assistant prefers " : "Coach prefers ") + ct[k] : ""}</span></div><input type="range" min="1" max="5" step="1" value="${v}" ${tacGM && acts ? `data-c="slider" data-k="${k}"` : "disabled"}><div class="between tiny muted"><span>${lo}</span><span>${hi}</span></div></div>`; }).join("")}
+      ${tacEdit ? `<label class="f" style="margin-bottom:14px">Start from a style<select data-c="tacStyle"><option value="">— Choose —</option>${Object.keys(STYLES).map(k => `<option value="${k}">${k}</option>`).join("")}</select></label>` : ""}
+      ${sliders.map(([k, l, lo, hi]) => { const v = tacGM ? c.tactics[k] : ct[k]; return `<div style="margin-bottom:10px"><div class="between small"><span class="ink2">${l}</span><span class="tiny muted">${hc ? (playerCoaches(c) ? "Assistant prefers " : "Coach prefers ") + ct[k] : ""}</span></div><input type="range" min="1" max="5" step="1" value="${v}" ${tacGM && acts ? `data-c="slider" data-k="${k}"` : "disabled"}><div class="between tiny muted"><span>${lo}</span><span>${hi}</span></div><div class="tiny ink2" style="margin-top:2px">${TAC_HINT[k]}</div></div>`; }).join("")}
       <h3 style="margin:14px 0 6px">${playerCoaches(c) ? "Guidelines for your assistant" : "Guidelines for the coach"}</h3>
       <label class="check"><input type="checkbox" ${c.guidelines.youth ? "checked" : ""} ${acts ? 'data-c="guideYouth"' : "disabled"}> Give young players (21 and under) a chance</label>
       <label class="f" style="margin-top:8px">Cup approach<select ${acts ? 'data-c="guideCup"' : "disabled"}><option value="normal" ${c.guidelines.cup === "normal" ? "selected" : ""}>Take the cup seriously</option><option value="rotate" ${c.guidelines.cup === "rotate" ? "selected" : ""}>Rest key players in the cup</option></select></label>
@@ -9485,16 +9712,18 @@ VIEWS.tactics = () => {
       <h3 style="margin:14px 0 6px">Tactical familiarity</h3>${fams.map(([f, v]) => `<div class="gauge small" style="margin-bottom:4px"><span style="min-width:62px">${f}</span>${meter(v)}<span class="v">${Math.round(v)}</span></div>`).join("") || '<div class="muted small">No data yet.</div>'}
     </section>
   </div>
+  <section class="panel" style="margin-top:14px"><div class="panel-h"><h3>Tactical report</h3></div>${tacReport(c, roles, tacNow)}</section>
+  <div class="cols c2" style="margin-top:14px">${rolesPanel(c, roles, tacEdit)}${planPanel(c, roles, tacNow, tacEdit)}</div>
   ${playerCoaches(c) ? "" : `<section class="panel" style="margin-top:14px"><div class="panel-h"><h3>Your recent interventions</h3></div>${c.interventions.length ? `<div class="list small">${c.interventions.slice(-10).reverse().map(x => `<div class="li"><span>${esc(x.note || x.kind)}</span><span class="bad num">−${x.cost}</span></div>`).join("")}</div>` : '<div class="empty">None — the coach has had a free hand.</div>'}</section>`}`;
 };
 function mapSelToSlots(sel, formation) { const slots = FORMATIONS[formation]; const used = new Set(); return slots.map(s => { const x = sel.xi.find(y => y.pos === s[0] && !used.has(y.p.id)); if (x) { used.add(x.p.id); return x.p; } return null; }); }
 A.setControl = d => { const c = viewerClub(); if (d.v === "gm" && coachHardLimit(c, d.k === "tactics" ? "formation" : d.k) && d.k === "lineup") { toast("Your coach will not accept this."); } c.control[d.k] = d.v;
-  if (d.v === "gm" && d.k === "tactics") { const ct = coachTacticsFor(c, null); c.tactics = { ...c.tactics, ...ct }; }
+  if (d.v === "gm" && d.k === "tactics") { const ct = coachTacticsFor(c, null); c.tactics = cleanTactics({ ...c.tactics, ...ct, roles: {} }, c); }
   if (d.v === "gm" && d.k === "lineup" && !c.lineup) { const f = c.control.tactics === "gm" ? c.tactics.formation : coachFormation(c); const sel = autoXI(c, f, availableFor(c, "L"), { comp: "L" }); c.lineup = { formation: f, xi: mapSelToSlots(sel, f).map(p => p ? p.id : null), bench: sel.bench.map(p => p.id) }; }
   if (d.v === "gm" && d.k === "training" && c.training.focus === "coach") c.training.focus = coachTrainingChoice(c, G.cal.date);
   touch(); rerender(); };
-C.formation = el => { const c = viewerClub(); c.tactics.formation = el.value; if (c.control.lineup === "gm" && c.lineup) { const chosen = c.lineup.xi.map(id => G.players[id]).filter(Boolean); c.lineup = { formation: el.value, xi: assignToFormation(chosen, el.value).map(p => p ? p.id : null), bench: c.lineup.bench }; } touch(); rerender(); };
-C.slider = el => { const c = viewerClub(); c.tactics[el.dataset.k] = +el.value; touch(); };
+C.formation = el => { const c = editTac(); c.tactics.formation = el.value; c.tactics.roles = {}; if (c.control.lineup === "gm" && c.lineup) { const chosen = c.lineup.xi.map(id => G.players[id]).filter(Boolean); c.lineup = { formation: el.value, xi: assignToFormation(chosen, el.value).map(p => p ? p.id : null), bench: c.lineup.bench }; } touch(); rerender(); };
+C.slider = el => { const c = viewerClub(); c.tactics[el.dataset.k] = +el.value; touch(); rerender(); };
 C.guideYouth = el => { viewerClub().guidelines.youth = el.checked; touch(); };
 C.guideCup = el => { viewerClub().guidelines.cup = el.value; touch(); };
 A.resetXI = () => { const c = viewerClub(); const f = c.control.tactics === "gm" ? c.tactics.formation : coachFormation(c); const sel = autoXI(c, f, availableFor(c, "L"), { comp: "L" }); c.lineup = { formation: f, xi: mapSelToSlots(sel, f).map(p => p ? p.id : null), bench: sel.bench.map(p => p.id) }; touch(); rerender(); };
@@ -11585,7 +11814,7 @@ function applyTeamBlock(c, tf, warn) {
   if (womenHead(c)) { warn.push("the women's team is run by your head of women's football"); return; }
   // control settings
   const ctrl = {}; for (const a of ["lineup", "tactics", "training"]) ctrl[a] = k.control && k.control[a] === "gm" ? "gm" : "coach"; delete c._ctrlBak; c.control = ctrl;
-  if (k.tactics && FORMATIONS[k.tactics.formation]) { const t = { formation: k.tactics.formation }; for (const s of ["mentality", "pressing", "tempo", "width", "defLine"]) t[s] = clamp(Math.round(+k.tactics[s] || 3), 1, 5); c.tactics = t; }
+  if (k.tactics && FORMATIONS[k.tactics.formation]) c.tactics = cleanTactics(k.tactics, c);
   if (k.lineup && Array.isArray(k.lineup.xi) && FORMATIONS[k.lineup.formation]) {
     const mine = id => id && G.players[id] && G.players[id].clubId === c.id ? id : null;
     const xi = k.lineup.xi.slice(0, 11).map(mine); while (xi.length < 11) xi.push(null);
@@ -12947,6 +13176,7 @@ function liveHT() {
       <h3 style="margin:14px 0 6px">First half</h3><div class="list">${row("Shots", H.sh, Aw.sh)}${row("On target", H.sot, Aw.sot)}${row("Possession", H.pos + "%", Aw.pos + "%")}</div>
       <div class="list" style="margin-top:8px">${liveEv().filter(e => e.t === "g" || e.t === "r" || e.t === "i").map(liveEvHtml).join("")}</div></div>
     <div><h3 style="margin:0 0 6px">Mentality</h3><select id="live-ment">${MENTALITY.map(([v, l]) => `<option value="${v}" ${(me.tac.mentality || 3) === v ? "selected" : ""}>${l}</option>`).join("")}</select>
+      <h3 style="margin:14px 0 6px">Tactics for the second half</h3><div class="stack2">${[["pressing", "Pressing", "Sit off", "Press high"], ["tempo", "Tempo", "Patient", "Fast"], ["defLine", "Defensive line", "Deep", "High"]].map(([k, l, lo, hi]) => `<div><div class="small ink2">${l}</div><input type="range" min="1" max="5" step="1" value="${me.tac[k] || 3}" data-livetac="${k}"><div class="between tiny muted"><span>${lo}</span><span>${hi}</span></div></div>`).join("")}</div>
       <h3 style="margin:14px 0 6px">Substitutions <span class="tiny muted">(${left} <span>left</span>)</span></h3>${left > 0 ? Array.from({ length: Math.min(3, left) }, (_, i) => subRow(i)).join("") : '<p class="small muted">No substitutions left.</p>'}
       <p class="tiny muted">Your assistant still makes tired players' changes later in the half.</p></div></div>`;
 }
@@ -12970,7 +13200,7 @@ A.live2nd = () => {
   const [hg, ag] = liveScore(); const diff = LIVE.side === "h" ? hg - ag : ag - hg;
   const xi = me.pl.filter(x => x.on); const morale = xi.reduce((s, x) => s + x.p.morale, 0) / Math.max(1, xi.length);
   const mentEl = document.getElementById("live-ment");
-  LIVE.dec = { side: LIVE.side, talk: LIVE.talk, diff, morale, subs, ment: mentEl ? +mentEl.value : null };
+  LIVE.dec = { side: LIVE.side, talk: LIVE.talk, diff, morale, subs, ment: mentEl ? +mentEl.value : null, tac: {} }; document.querySelectorAll("[data-livetac]").forEach(e => LIVE.dec.tac[e.dataset.livetac] = +e.value);
   LIVE.res = LIVE.paused.resume(LIVE.dec); LIVE.phase = "second"; refreshModal();
   const last = Math.max(90, ...LIVE.res.ev.map(e => e.m));
   liveRun(45, last, () => { LIVE.phase = "ft"; refreshModal(); });
@@ -15055,7 +15285,7 @@ genDict([
   rows.push(["{} and {} drew {sc} at {} on {} ({} spectators).", "{1} und {2} trennten sich am {5} in {4} {3} ({6} Zuschauer).", "{1} en {2} speelden op {5} in {4} {3} gelijk ({6} toeschouwers)."]);
   rows.push(["{} and {} drew {sc} at {} on {}.", "{1} und {2} trennten sich am {5} in {4} {3}.", "{1} en {2} speelden op {5} in {4} {3} gelijk."]);
   // goals: how × assist
-  const hows = [["", "", ""], [" from the penalty spot", " per Elfmeter", " vanaf de stip"], [" with a header", " per Kopf", " met het hoofd"], [" from distance", " aus der Distanz", " van afstand"], [" from a set piece", " nach einer Standardsituation", " uit een spelhervatting"]];
+  const hows = [["", "", ""], [" from the penalty spot", " per Elfmeter", " vanaf de stip"], [" with a header", " per Kopf", " met het hoofd"], [" from distance", " aus der Distanz", " van afstand"], [" from a set piece", " nach einer Standardsituation", " uit een spelhervatting"], [" with a direct free kick", " per direktem Freistoß", " met een directe vrije trap"]];
   for (const [hE, hD, hN] of hows) for (const set of [false, true]) {
     const sE = set ? ", set up by {}" : "", sD = set ? ", Vorlage: {X}" : "", sN = set ? ", aangeleverd door {X}" : "";
     const fix = (t, n) => t.replace("{X}", "{" + n + "}");
@@ -15199,6 +15429,25 @@ genDict([
   ["The last instalment has been paid.", "Die letzte Rate ist bezahlt.", "De laatste termijn is betaald."], ["We no longer owe the bank anything on this loan.", "Aus diesem Kredit schulden wir der Bank nichts mehr.", "Op deze lening zijn we de bank niets meer schuldig."],
   ["The bank has transferred {}.", "Die Bank hat {1} überwiesen.", "De bank heeft {1} overgemaakt."], ["We pay back {} a week for {n} years.", "Wir zahlen {2} Jahre lang {1} pro Woche zurück.", "We betalen {2} jaar lang {1} per week terug."],
   ["Paying off the loan costs {}, more than we have in the bank.", "Die Tilgung kostet {1}, mehr als wir auf dem Konto haben.", "Aflossen kost {1}, meer dan we op de bank hebben."], ["We paid {} and are free of this loan.", "Wir haben {1} bezahlt und sind diesen Kredit los.", "We hebben {1} betaald en zijn van deze lening af."]
+]);
+
+/* ---- tactics: roles, set pieces, game plan, report ---- */
+addDict([
+  ["Coach follows your call about {0}% of the time. Each match costs about {1} relationship.", "Der Trainer folgt dir in etwa {0}% der Fälle. Jedes Spiel kostet etwa {1} Vertrauen.", "De trainer volgt je ongeveer {0}% van de tijd. Elke wedstrijd kost ongeveer {1} vertrouwen."], ["Coach follows your call about {0}% of the time. Each sim he disagrees costs about {1} relationship.", "Der Trainer folgt dir in etwa {0}% der Fälle. Jede Sim, bei der er anderer Meinung ist, kostet etwa {1} Vertrauen.", "De trainer volgt je ongeveer {0}% van de tijd. Elke sim waarin hij het oneens is kost ongeveer {1} vertrouwen."], ["Tactical instructions", "Taktische Anweisungen", "Tactische instructies"],
+  ["Player roles", "Spielerrollen", "Spelersrollen"], ["Let the staff choose", "Trainerstab entscheiden lassen", "Laat de staf kiezen"], ["Tap a role to compare the alternatives. Roles you haven't picked are chosen by the staff to suit the player.", "Tippe auf eine Rolle, um die Alternativen zu vergleichen. Rollen, die du nicht gewählt hast, wählt der Trainerstab passend zum Spieler.", "Tik op een rol om de alternatieven te vergelijken. Rollen die je niet hebt gekozen, kiest de staf passend bij de speler."], ["Roles are chosen by the staff to suit each player.", "Der Trainerstab wählt die Rollen passend zu jedem Spieler.", "De staf kiest de rollen passend bij elke speler."],
+  ["Standard", "Standard", "Standaard"], ["Great fit", "Passt sehr gut", "Past heel goed"], ["Good fit", "Passt gut", "Past goed"], ["Fair fit", "Passt mäßig", "Past matig"], ["Poor fit", "Passt schlecht", "Past slecht"], ["Defence", "Abwehr", "Verdediging"], ["Midfield", "Mittelfeld", "Middenveld"], ["Attack", "Angriff", "Aanval"], ["Energy", "Kraft", "Energie"],
+  ["Sweeper-keeper", "Mitspielender Torwart", "Meevoetballende keeper"], ["Central defender", "Innenverteidiger", "Centrale verdediger"], ["Ball-playing defender", "Spieleröffner", "Opbouwende verdediger"], ["No-nonsense defender", "Kompromissloser Verteidiger", "Compromisloze verdediger"], ["Full-back", "Außenverteidiger", "Vleugelverdediger"], ["Attacking full-back", "Offensiver Außenverteidiger", "Aanvallende back"], ["Inverted full-back", "Einrückender Außenverteidiger", "Inschuivende back"], ["Defensive full-back", "Defensiver Außenverteidiger", "Verdedigende back"], ["Defensive midfielder", "Defensiver Mittelfeldspieler", "Verdedigende middenvelder"], ["Anchor", "Abräumer", "Controleur"], ["Deep playmaker", "Tiefer Spielmacher", "Diepe spelmaker"], ["Ball winner", "Balleroberer", "Ballenafpakker"], ["Central midfielder", "Zentraler Mittelfeldspieler", "Centrale middenvelder"], ["Box-to-box midfielder", "Box-to-Box-Spieler", "Box-to-boxspeler"], ["Forward runner", "Nachrücker", "Inlopende middenvelder"], ["Wide midfielder", "Äußerer Mittelfeldspieler", "Brede middenvelder"], ["Winger", "Flügelstürmer", "Vleugelspeler"], ["Defensive winger", "Defensiver Flügelspieler", "Verdedigende vleugelspeler"], ["Attacking midfielder", "Offensiver Mittelfeldspieler", "Aanvallende middenvelder"], ["Playmaker", "Spielmacher", "Spelmaker"], ["Second striker", "Hängende Spitze", "Schaduwspits"], ["Wide forward", "Außenstürmer", "Buitenspeler"], ["Inside forward", "Inverser Stürmer", "Binnenkomende aanvaller"], ["Centre-forward", "Mittelstürmer", "Centrumspits"], ["Poacher", "Strafraumstürmer", "Afmaker"], ["Target man", "Zielspieler", "Targetman"], ["Pressing forward", "Pressingstürmer", "Druk zettende spits"], ["False nine", "Falsche Neun", "Valse negen"],
+  ["Stays on the line. Safe with any defence.", "Bleibt auf der Linie. Sicher bei jeder Abwehr.", "Blijft op de lijn. Veilig bij elke verdediging."], ["Rushes out behind a high line. Risky when the defence sits deep.", "Läuft hinter einer hohen Abwehr alles ab. Riskant, wenn die Abwehr tief steht.", "Komt uit achter een hoge verdediging. Riskant als de verdediging diep staat."], ["Marks, tackles, no frills.", "Deckt, grätscht, ohne Schnörkel.", "Dekt, tackelt, zonder poespas."], ["Starts attacks from the back. Costs some solidity.", "Leitet Angriffe von hinten ein. Kostet etwas Stabilität.", "Zet aanvallen van achteruit op. Kost wat stevigheid."], ["Clears every ball. Solid, but gives possession away.", "Klärt jeden Ball. Stabil, verliert aber oft den Ballbesitz.", "Werkt elke bal weg. Stevig, maar levert balbezit in."], ["Defends first, supports when it is safe.", "Verteidigt zuerst, hilft vorne mit, wenn es sicher ist.", "Verdedigt eerst, helpt mee als het veilig is."], ["Bombs forward and crosses. Leaves space behind and tires faster.", "Stürmt nach vorne und flankt. Lässt hinten Raum und ermüdet schneller.", "Stormt naar voren en geeft voorzetten. Laat ruimte achter en wordt sneller moe."], ["Moves into midfield. More control, less width.", "Rückt ins Mittelfeld ein. Mehr Kontrolle, weniger Breite.", "Schuift in op het middenveld. Meer controle, minder breedte."], ["Never crosses the halfway line.", "Geht nie über die Mittellinie.", "Komt nooit over de middenlijn."],
+  ["Screens the defence and keeps it simple.", "Schirmt die Abwehr ab und spielt einfach.", "Schermt de verdediging af en houdt het simpel."], ["Stands in front of the defence and never leaves.", "Steht vor der Abwehr und geht dort nie weg.", "Staat voor de verdediging en gaat daar nooit weg."], ["Every attack goes through this player. Weaker in the tackle.", "Jeder Angriff läuft über diese Position. Schwächer im Zweikampf.", "Elke aanval loopt via deze speler. Zwakker in het duel."], ["Hunts the ball. Commits more fouls.", "Jagt den Ball. Begeht mehr Fouls.", "Jaagt op de bal. Maakt meer overtredingen."], ["A bit of everything.", "Von allem etwas.", "Van alles wat."], ["Helps in both penalty areas. Very tiring.", "Hilft in beiden Strafräumen. Sehr anstrengend.", "Helpt in beide strafschopgebieden. Erg vermoeiend."], ["Breaks into the box. Leaves a hole in midfield.", "Stößt in den Strafraum vor. Lässt ein Loch im Mittelfeld.", "Duikt het strafschopgebied in. Laat een gat op het middenveld."], ["Works the whole flank.", "Beackert die ganze Seite.", "Bestrijkt de hele flank."], ["Beats the full-back and crosses. Best with a strong header in the middle.", "Geht am Außenverteidiger vorbei und flankt. Am besten mit einem Kopfballspieler in der Mitte.", "Passeert de back en geeft voor. Het best met een kopsterke spits in het midden."], ["Doubles up on the opposing flank.", "Hilft auf der Seite doppelt nach hinten aus.", "Geeft dubbele dekking op de flank."],
+  ["Links midfield and attack.", "Verbindet Mittelfeld und Angriff.", "Verbindt middenveld en aanval."], ["Finds the killer pass. Does little defending.", "Findet den tödlichen Pass. Verteidigt wenig.", "Vindt de beslissende pass. Verdedigt weinig."], ["Arrives in the box to finish. Midfield loses a passer.", "Kommt im Strafraum zum Abschluss. Dem Mittelfeld fehlt ein Passgeber.", "Duikt op in de zestien om af te ronden. Het middenveld mist een passer."], ["Runs, crosses and shoots.", "Läuft, flankt und schießt.", "Loopt, geeft voor en schiet."], ["Cuts inside to shoot. Needs a full-back who fills the flank.", "Zieht nach innen und schießt. Braucht einen Außenverteidiger, der die Seite besetzt.", "Komt naar binnen om te schieten. Heeft een back nodig die de flank vult."], ["Does whatever the attack needs.", "Macht, was der Angriff gerade braucht.", "Doet wat de aanval nodig heeft."], ["Lives in the box. Invisible outside it.", "Lebt im Strafraum. Außerhalb unsichtbar.", "Leeft in de zestien. Daarbuiten onzichtbaar."], ["Wins the high balls and lays them off.", "Gewinnt die hohen Bälle und legt ab.", "Wint de hoge ballen en legt af."], ["First defender. Helps the press, scores a little less.", "Der erste Verteidiger. Hilft beim Pressing, trifft etwas seltener.", "De eerste verdediger. Helpt bij het druk zetten, scoort iets minder."], ["Drops deep and drags defenders along. Others must score.", "Lässt sich fallen und zieht Verteidiger mit. Andere müssen treffen.", "Zakt uit en trekt verdedigers mee. Anderen moeten scoren."],
+  ["The inside forward cuts in, the attacking full-back fills the flank.", "Der inverse Stürmer zieht nach innen, der offensive Außenverteidiger besetzt die Seite.", "De binnenkomende aanvaller gaat naar binnen, de aanvallende back vult de flank."], ["A playmaker with a guard next to them: midfield is in balance.", "Ein Spielmacher mit Absicherung daneben: Das Mittelfeld ist im Gleichgewicht.", "Een spelmaker met een bewaker ernaast: het middenveld is in balans."], ["The poacher lives off the striker partner.", "Der Strafraumstürmer lebt von seinem Sturmpartner.", "De afmaker leeft van zijn spitspartner."], ["Plenty of crosses for the target man.", "Viele Flanken für den Zielspieler.", "Veel voorzetten voor de targetman."], ["The false nine opens gaps and runners fill them.", "Die falsche Neun reißt Lücken, andere stoßen hinein.", "De valse negen trekt gaten open en anderen duiken erin."], ["Both full-backs attack and nobody covers. Add an anchor or a ball winner.", "Beide Außenverteidiger greifen an und niemand sichert ab. Stelle einen Abräumer oder Balleroberer auf.", "Beide backs vallen aan en niemand dekt af. Voeg een controleur of ballenafpakker toe."], ["Nobody holds in midfield. The defence is left alone.", "Niemand sichert im Mittelfeld ab. Die Abwehr ist auf sich allein gestellt.", "Niemand houdt positie op het middenveld. De verdediging staat er alleen voor."], ["Too many holding players. There is little going forward.", "Zu viele Absicherer. Nach vorne geht wenig.", "Te veel controlerende spelers. Naar voren gebeurt er weinig."], ["Too many playmakers want the same ball.", "Zu viele Spielmacher wollen denselben Ball.", "Te veel spelmakers willen dezelfde bal."], ["Two poachers wait for passes that nobody plays.", "Zwei Strafraumstürmer warten auf Pässe, die niemand spielt.", "Twee afmakers wachten op passes die niemand geeft."], ["Too many players go forward at once.", "Zu viele Spieler gehen gleichzeitig nach vorne.", "Te veel spelers gaan tegelijk naar voren."],
+  ["Attacking means more chances for both teams.", "Offensiv heißt mehr Chancen für beide Teams.", "Aanvallend betekent meer kansen voor beide teams."], ["High pressing hurts shaky passers. It costs energy and leaves gaps.", "Hohes Pressing trifft unsichere Passspieler. Es kostet Kraft und lässt Lücken.", "Hoge druk raakt onzekere passers. Het kost energie en laat gaten."], ["Fast play creates more chances but is less accurate. Suits quick forwards.", "Schnelles Spiel bringt mehr Chancen, ist aber ungenauer. Passt zu schnellen Stürmern.", "Snel spel geeft meer kansen maar is minder nauwkeurig. Past bij snelle aanvallers."], ["Wide suits strong wingers. Narrow gives a touch more control.", "Breit passt zu starken Flügelspielern. Eng gibt etwas mehr Kontrolle.", "Breed past bij sterke vleugelspelers. Smal geeft iets meer controle."], ["A high line allows fewer chances. Dangerous against quick forwards.", "Eine hohe Abwehr lässt weniger Chancen zu. Gefährlich gegen schnelle Stürmer.", "Een hoge lijn laat minder kansen toe. Gevaarlijk tegen snelle aanvallers."],
+  ["Start from a style", "Mit einem Stil beginnen", "Begin met een stijl"], ["— Choose —", "— Auswählen —", "— Kies —"], ["Game plan", "Spielplan", "Wedstrijdplan"], ["When we lead after 70 minutes", "Wenn wir nach 70 Minuten führen", "Als we na 70 minuten voorstaan"], ["When we trail after 70 minutes", "Wenn wir nach 70 Minuten zurückliegen", "Als we na 70 minuten achterstaan"], ["Carry on as before", "Weiterspielen wie bisher", "Doorgaan zoals het gaat"], ["Protect the lead", "Führung absichern", "De voorsprong verdedigen"], ["Shut up shop and waste time", "Hinten dichtmachen und Zeit schinden", "De boel dichtgooien en tijdrekken"], ["Push forward", "Nach vorne drängen", "Naar voren drukken"], ["All-out attack", "Alles nach vorne werfen", "Alles op de aanval"], ["Man-mark their best attacker (costs us some midfield control)", "Besten Angreifer des Gegners in Manndeckung nehmen (kostet etwas Kontrolle im Mittelfeld)", "Hun beste aanvaller mandekking geven (kost wat controle op het middenveld)"],
+  ["Set pieces", "Standards", "Standaardsituaties"], ["Penalties", "Elfmeter", "Strafschoppen"], ["Free kicks", "Freistöße", "Vrije trappen"], ["Corners", "Ecken", "Hoekschoppen"], ["Best on the pitch", "Der Beste auf dem Platz", "De beste op het veld"], ["Players forward at corners", "Spieler vorne bei Ecken", "Spelers naar voren bij hoekschoppen"], ["Few — safe against counter-attacks", "Wenige – sicher gegen Konter", "Weinig — veilig tegen counters"], ["Many — good if we are strong in the air", "Viele – gut, wenn wir kopfballstark sind", "Veel — goed als we kopsterk zijn"],
+  ["Tactical report", "Taktikbericht", "Tactisch rapport"], ["Our set-up", "Unsere Ausrichtung", "Onze opzet"], ["Next opponent", "Nächster Gegner", "Volgende tegenstander"], ["Last formation:", "Letzte Formation:", "Laatste formatie:"], ["No match scheduled.", "Kein Spiel angesetzt.", "Geen wedstrijd gepland."], ["Balanced. No special partnerships and no weak spots.", "Ausgewogen. Keine besonderen Partnerschaften und keine Schwachstellen.", "In balans. Geen speciale combinaties en geen zwakke plekken."], ["No clear strengths or weaknesses to aim at.", "Keine klaren Stärken oder Schwächen, auf die man zielen könnte.", "Geen duidelijke sterktes of zwaktes om op te mikken."],
+  ["Their forwards are much quicker than our defence. A high line is dangerous.", "Ihre Stürmer sind viel schneller als unsere Abwehr. Eine hohe Linie ist gefährlich.", "Hun aanvallers zijn veel sneller dan onze verdediging. Een hoge lijn is gevaarlijk."], ["Their forwards are quick. Our line is not too high, that is right.", "Ihre Stürmer sind schnell. Unsere Linie steht nicht zu hoch, das ist richtig.", "Hun aanvallers zijn snel. Onze lijn staat niet te hoog, dat is goed."], ["Their forwards are slow. We could push the defensive line up.", "Ihre Stürmer sind langsam. Wir könnten die Abwehrlinie höher schieben.", "Hun aanvallers zijn traag. We kunnen de verdedigingslijn hoger zetten."], ["They are shaky on the ball. Our pressing will hurt them.", "Sie sind unsicher am Ball. Unser Pressing wird ihnen wehtun.", "Ze zijn onzeker aan de bal. Onze druk gaat ze pijn doen."], ["They are shaky on the ball. More pressing would hurt them.", "Sie sind unsicher am Ball. Mehr Pressing würde ihnen wehtun.", "Ze zijn onzeker aan de bal. Meer druk zou ze pijn doen."], ["They pass their way out of pressing. We would run for nothing.", "Sie spielen sich aus dem Pressing heraus. Wir würden umsonst laufen.", "Ze voetballen onder de druk uit. We zouden voor niets lopen."],
+  ["Our wide players are better than their full-backs. Playing wide is right.", "Unsere Außenspieler sind besser als ihre Außenverteidiger. Breit zu spielen ist richtig.", "Onze buitenspelers zijn beter dan hun backs. Breed spelen is goed."], ["Our wide players are better than their full-backs. We could play wider.", "Unsere Außenspieler sind besser als ihre Außenverteidiger. Wir könnten breiter spielen.", "Onze buitenspelers zijn beter dan hun backs. We kunnen breder spelen."], ["Their full-backs have our wide players under control. Playing wide brings little.", "Ihre Außenverteidiger haben unsere Außenspieler im Griff. Breites Spiel bringt wenig.", "Hun backs hebben onze buitenspelers onder controle. Breed spelen levert weinig op."], ["Our forwards are quicker than their defence. A faster tempo would help.", "Unsere Stürmer sind schneller als ihre Abwehr. Ein höheres Tempo würde helfen.", "Onze aanvallers zijn sneller dan hun verdediging. Een hoger tempo zou helpen."], ["Our forwards can't outrun their defence. A fast tempo wastes the ball.", "Unsere Stürmer laufen ihrer Abwehr nicht davon. Hohes Tempo verschenkt nur Bälle.", "Onze aanvallers lopen niet weg van hun verdediging. Hoog tempo verspilt de bal."], ["We are stronger in the air. Many players forward at corners is right.", "Wir sind in der Luft stärker. Viele Spieler vorne bei Ecken ist richtig.", "Wij zijn sterker in de lucht. Veel spelers naar voren bij hoekschoppen is goed."], ["We are stronger in the air. Send more players forward at corners.", "Wir sind in der Luft stärker. Schicke bei Ecken mehr Spieler nach vorne.", "Wij zijn sterker in de lucht. Stuur bij hoekschoppen meer spelers naar voren."], ["They are stronger in the air. Sending many players forward at corners is a risk.", "Sie sind in der Luft stärker. Viele Spieler vorne bei Ecken sind ein Risiko.", "Zij zijn sterker in de lucht. Veel spelers naar voren bij hoekschoppen is een risico."], ["They press hard and our passers are not calm enough for a patient game.", "Sie pressen hart, und unsere Passspieler sind für ein geduldiges Spiel nicht ruhig genug.", "Ze zetten veel druk en onze passers zijn niet rustig genoeg voor geduldig spel."], ["They have the better squad. Attacking openly plays into their hands.", "Sie haben den besseren Kader. Offener Angriff spielt ihnen in die Karten.", "Zij hebben de betere selectie. Open aanvallen speelt hen in de kaart."], ["We have the better squad. We could attack more.", "Wir haben den besseren Kader. Wir könnten offensiver spielen.", "Wij hebben de betere selectie. We kunnen aanvallender spelen."], ["The team is tired. High pressing will cost even more energy.", "Die Mannschaft ist müde. Hohes Pressing kostet noch mehr Kraft.", "Het team is moe. Hoge druk kost nog meer energie."],
+  ["Tactics for the second half", "Taktik für die zweite Halbzeit", "Tactiek voor de tweede helft"], ["with a direct free kick", "per direktem Freistoß", "met een directe vrije trap"]
 ]);
 
 /* =====================================================================
