@@ -21,6 +21,7 @@ $cfg = [
   'base_url'     => $env('BASE_URL', ''),
   'registration' => $env('REGISTRATION', 'invite'),
   'data_dir'     => __DIR__ . '/../data',
+  'sim_token'    => $env('SIM_TOKEN', ''),   // shared secret with the sim server (automatic sims)
 ];
 if ($env('SMTP_HOST')) $cfg['smtp'] = ['host' => $env('SMTP_HOST'), 'port' => (int)$env('SMTP_PORT', 587), 'secure' => $env('SMTP_SECURE', 'tls'), 'user' => $env('SMTP_USER'), 'pass' => $env('SMTP_PASS')];
 return $cfg;

@@ -1,0 +1,3 @@
+.git
+public/data/leagues
+public/data/*.sqlite*

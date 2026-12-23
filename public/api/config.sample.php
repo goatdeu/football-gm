@@ -26,4 +26,6 @@ return [
   // Who may create accounts before you change it in the game's admin panel: 'open', 'invite' or 'closed'.
   'registration' => 'invite',
   'data_dir'     => __DIR__ . '/../data',
+  // Automatic sims without an open browser need the sim server (see README). Same secret on both sides, 16+ characters. '' = off.
+  'sim_token'    => '',
 ];
