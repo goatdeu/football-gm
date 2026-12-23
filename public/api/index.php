@@ -11,10 +11,12 @@ header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
 header('Cache-Control: no-store');
 
-const FGM_VERSION = 4;
+const FGM_VERSION = 5;
 const MAX_LEAGUE_BYTES = 24 * 1024 * 1024;   // gzipped league file
 const MAX_TEAM_BYTES = 2 * 1024 * 1024;      // gzipped team file
 const MAX_SITE_BYTES = 12 * 1024 * 1024;     // league website html
+const SIM_LOCK = 600;                        // seconds the sim server may take for one sim
+const SIM_ACTIONS = ['sim_next', 'sim_ping', 'sim_done', 'league_info', 'league_file', 'submissions', 'submission_file', 'publish', 'meta', 'member_update', 'trades', 'trade_done', 'site_publish'];
 
 $CFG_FILE = __DIR__ . '/config.php';
 if (!is_file($CFG_FILE)) fail(500, 'Setup needed: copy api/config.sample.php to api/config.php and fill in your database details.');
@@ -22,7 +24,7 @@ $CFG = require $CFG_FILE;
 $DATA = rtrim($CFG['data_dir'] ?? (__DIR__ . '/../data'), '/');
 
 /* ---------------- helpers ---------------- */
-function fail(int $code, string $msg): never { http_response_code($code); echo json_encode(['ok' => false, 'error' => $msg]); exit; }
+function fail(int $code, string $msg, string $why = ''): never { http_response_code($code); echo json_encode(['ok' => false, 'error' => $msg] + ($why ? ['code' => $why] : [])); exit; }
 function out(array $data = []): never { echo json_encode(['ok' => true] + $data); exit; }
 function now(): int { return time(); }
 function body(): array { static $b = null; if ($b === null) { $raw = file_get_contents('php://input'); $b = $raw && ($raw[0] === '{' || $raw[0] === '[') ? (json_decode($raw, true) ?: []) : []; } return $b; }
@@ -32,6 +34,7 @@ function randTok(int $bytes = 20): string { return bin2hex(random_bytes($bytes))
 function cleanStr($s, int $max): string { $s = trim((string)$s); $s = preg_replace('/[\x00-\x1F\x7F]/u', '', $s) ?? ''; return mb_substr($s, 0, $max); }
 function baseUrl(): string {
   global $CFG; if (!empty($CFG['base_url'])) return rtrim($CFG['base_url'], '/');
+  if (isWorker() && ($u = setting('site_url'))) return $u;   // the sim server calls us by an internal name — never put that in an email
   $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
   $dir = rtrim(str_replace('\\', '/', dirname(dirname($_SERVER['SCRIPT_NAME'] ?? '/api/index.php'))), '/');
   return ($https ? 'https' : 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost') . $dir;
@@ -89,7 +92,9 @@ function migrate(PDO $pdo): void {
   $pdo->exec("CREATE TABLE IF NOT EXISTS fgm_submissions (id $pk, league_id INT NOT NULL, sim_no INT NOT NULL, user_id INT NOT NULL, club_id VARCHAR(24), note VARCHAR(160), size INT NOT NULL, created INT NOT NULL, UNIQUE (league_id, sim_no, user_id))$tail");
   $pdo->exec("CREATE TABLE IF NOT EXISTS fgm_posts (id $pk, league_id INT NOT NULL, user_id INT NOT NULL, body TEXT NOT NULL, created INT NOT NULL)$tail");
   $pdo->exec("CREATE TABLE IF NOT EXISTS fgm_trades (id $pk, league_id INT NOT NULL, sim_no INT NOT NULL, from_club VARCHAR(24) NOT NULL, to_club VARCHAR(24) NOT NULL, from_user INT NOT NULL, to_user INT NOT NULL, pid VARCHAR(24) NOT NULL, pname VARCHAR(120), from_name VARCHAR(120), to_name VARCHAR(120), fee BIGINT NOT NULL DEFAULT 0, deal TEXT, terms TEXT, status VARCHAR(12) NOT NULL, turn VARCHAR(6) NOT NULL DEFAULT 'seller', note VARCHAR(240), result VARCHAR(240), created INT NOT NULL, updated INT NOT NULL)$tail");
-  foreach (["sched TEXT", "next_due INT", "reminded INT NOT NULL DEFAULT -1", "all_in_sent INT NOT NULL DEFAULT -1", "hold_until INT NOT NULL DEFAULT 0"] as $col) { try { $pdo->exec("ALTER TABLE fgm_leagues ADD COLUMN $col"); } catch (Throwable $e) {} }
+  foreach (["sched TEXT", "next_due INT", "reminded INT NOT NULL DEFAULT -1", "all_in_sent INT NOT NULL DEFAULT -1", "hold_until INT NOT NULL DEFAULT 0",
+    // sim server: comm_state = what we know about the commissioner's own club (-1 never uploaded, 0 no club, 1 not ready, 2 ready)
+    "comm_state INT NOT NULL DEFAULT -1", "comm_seen INT NOT NULL DEFAULT 0", "lock_until INT NOT NULL DEFAULT 0", "lock_tok VARCHAR(40)", "auto_next INT NOT NULL DEFAULT 0", "auto_fails INT NOT NULL DEFAULT 0", "auto_err VARCHAR(240)", "auto_at INT NOT NULL DEFAULT 0", "auto_sim INT NOT NULL DEFAULT 0"] as $col) { try { $pdo->exec("ALTER TABLE fgm_leagues ADD COLUMN $col"); } catch (Throwable $e) {} }
   $st = $pdo->prepare($sqlite ? "INSERT OR REPLACE INTO fgm_settings (k, v) VALUES ('schema', ?)" : "REPLACE INTO fgm_settings (k, v) VALUES ('schema', ?)"); $st->execute([(string)FGM_VERSION]);
 }
 function q(string $sql, array $p = []): PDOStatement { $st = db()->prepare($sql); $st->execute($p); return $st; }
@@ -98,8 +103,15 @@ function setting(string $k, ?string $def = null): ?string { $v = q("SELECT v FRO
 function setSetting(string $k, string $v): void { if (one("SELECT k FROM fgm_settings WHERE k=?", [$k])) q("UPDATE fgm_settings SET v=? WHERE k=?", [$v, $k]); else q("INSERT INTO fgm_settings (k, v) VALUES (?, ?)", [$k, $v]); }
 
 /* ---------------- auth ---------------- */
+/* The sim server signs in with a shared secret. It acts for the commissioner of the league it is
+   working on, and only for the few actions a sim needs (SIM_ACTIONS). */
+function isWorker(): bool {
+  static $w = null; if ($w !== null) return $w; global $CFG; $t = (string)($CFG['sim_token'] ?? '');
+  return $w = strlen($t) >= 16 && hash_equals($t, (string)($_SERVER['HTTP_X_SIM_TOKEN'] ?? ''));
+}
 function currentUser(): ?array {
   static $u = false; if ($u !== false) return $u;
+  if (isWorker()) { if (!in_array((string)($_GET['a'] ?? ''), SIM_ACTIONS, true)) return $u = null; return $u = one("SELECT u.id, u.email, u.name, u.is_admin FROM fgm_users u JOIN fgm_leagues l ON l.owner=u.id WHERE l.id=?", [(int)($_GET['league'] ?? arg('league', 0))]); }
   $tok = $_SERVER['HTTP_X_AUTH'] ?? ($_GET['auth'] ?? '');
   if (!$tok || !preg_match('/^[a-f0-9]{64}$/', $tok)) return $u = null;
   $h = hash('sha256', $tok);
@@ -123,10 +135,17 @@ function leagueDir(int $id): string { global $DATA; $d = "$DATA/leagues/$id-" . 
 function leagueMeta(int $id): array { $f = leagueDir($id) . '/meta.dat'; return is_file($f) ? (json_decode((string)file_get_contents($f), true) ?: []) : []; }
 function publicLeague(array $l, ?int $uid = null): array {
   $r = ['id' => (int)$l['id'], 'name' => $l['name'], 'join_mode' => $l['join_mode'], 'sim_no' => (int)$l['sim_no'], 'rev' => (int)$l['rev'], 'season' => $l['season'] !== null ? (int)$l['season'] : null, 'date' => $l['game_date'], 'file_id' => $l['file_id'], 'public_site' => (bool)$l['public_site'], 'has_site' => (bool)$l['has_site'], 'auto_approve' => (bool)$l['auto_approve'], 'updated' => (int)$l['updated'], 'published' => (int)$l['rev'] > 0];
-  if ($uid !== null) { $r['commissioner'] = (int)$l['owner'] === $uid; if ($r['commissioner']) $r['join_code'] = $l['join_code']; }
+  if ($uid !== null) { $r['commissioner'] = (int)$l['owner'] === $uid; if ($r['commissioner']) { $r['join_code'] = $l['join_code']; $r['comm_state'] = (int)($l['comm_state'] ?? -1); } }
   $o = one("SELECT name FROM fgm_users WHERE id=?", [$l['owner']]); $r['owner_name'] = $o['name'] ?? '?';
   return $r;
 }
+/* a lock is held while the sim server plays a sim; only the holder may publish or change it */
+function simLocked(array $l): bool { return (int)($l['lock_until'] ?? 0) > now(); }
+function holdsLock(array $l): bool { return isWorker() && simLocked($l) && hash_equals((string)$l['lock_tok'], (string)($_SERVER['HTTP_X_SIM_LOCK'] ?? '')); }
+function workerAlive(): bool { return (int)setting('worker_at', '0') > now() - 180; }
+function rememberUrl(): void { if (isWorker()) return; $u = baseUrl(); if (setting('site_url') !== $u) setSetting('site_url', $u); }
+/* one publish at a time per league */
+function leagueMutex(int $id) { $h = @fopen(leagueDir($id) . '/lock', 'c'); if ($h) flock($h, LOCK_EX); return $h; }
 function takenClubs(int $lid): array { $out = []; foreach (q("SELECT club_id FROM fgm_members WHERE league_id=? AND club_id IS NOT NULL AND status IN ('pending','approved','active')", [$lid])->fetchAll() as $r) $out[$r['club_id']] = true; return $out; }
 function leagueByCode(): ?array { $c = strtoupper(trim((string)arg('code', ''))); if (!preg_match('/^[A-F0-9]{6}$/', $c)) return null; return one("SELECT * FROM fgm_leagues WHERE join_code=? AND join_mode='code'", [$c]); }
 function leagueArg(): array { $id = (int)arg('league', 0); if ($id) return league($id); $l = leagueByCode(); if (!$l) fail(404, 'No league found with that join code.'); return $l; }
@@ -139,24 +158,41 @@ function schedOf(array $l): array { $s = json_decode((string)($l['sched'] ?? '')
 /* next sim deadline: weekdays (1 = Monday … 7 = Sunday) at HH:MM in the commissioner's time zone */
 function nextDue(array $s, int $from): ?int {
   if (empty($s['days']) || empty($s['time']) || !preg_match('/^(\d{1,2}):(\d{2})$/', (string)$s['time'], $m)) return null;
+  if (!empty($s['zone'])) { // a named time zone keeps 20:00 at 20:00 when the clocks change
+    try { $d = (new DateTimeImmutable('@' . $from))->setTimezone(new DateTimeZone((string)$s['zone']));
+      for ($i = 0; $i < 15; $i++) { $x = $d->modify("+$i day")->setTime((int)$m[1], (int)$m[2]); if (in_array((int)$x->format('N'), array_map('intval', $s['days']), true) && $x->getTimestamp() > $from + 60) return $x->getTimestamp(); }
+      return null; } catch (Throwable $e) { /* unknown zone: use the offset below */ } }
   $off = (int)($s['tz'] ?? 0) * 60; // minutes west of UTC, like JavaScript's getTimezoneOffset()
   for ($i = 0; $i < 15; $i++) { $local = $from - $off + 86400 * $i; $dow = (int)gmdate('N', $local); if (!in_array($dow, array_map('intval', $s['days']), true)) continue;
     $t = gmmktime((int)$m[1], (int)$m[2], 0, (int)gmdate('n', $local), (int)gmdate('j', $local), (int)gmdate('Y', $local)) + $off; if ($t > $from + 60) return $t; }
   return null;
 }
+function leagueTime(array $s, int $t): string { if (!empty($s['zone'])) { try { return (new DateTimeImmutable('@' . $t))->setTimezone(new DateTimeZone((string)$s['zone']))->format('D j M, H:i'); } catch (Throwable $e) {} } return gmdate('D j M, H:i', $t - (int)($s['tz'] ?? 0) * 60); }
 function activeGms(int $lid): array { return q("SELECT m.user_id, m.club_id, u.email, u.name FROM fgm_members m JOIN fgm_users u ON u.id=m.user_id WHERE m.league_id=? AND m.role='gm' AND m.status='active' AND m.club_id IS NOT NULL", [$lid])->fetchAll(); }
 function missingGms(array $l): array { $out = []; foreach (activeGms((int)$l['id']) as $g) if (!one("SELECT id FROM fgm_submissions WHERE league_id=? AND sim_no=? AND user_id=?", [$l['id'], $l['sim_no'], $g['user_id']])) $out[] = $g; return $out; }
 function openTrades(int $lid): int { return (int)q("SELECT COUNT(*) FROM fgm_trades WHERE league_id=? AND status IN ('pending','countered')", [$lid])->fetchColumn(); }
 /* runs at most every 10 minutes, on any request: reminder emails before a deadline */
 function cronTick(): void {
+  if (isWorker() && !setting('site_url') && empty($GLOBALS['CFG']['base_url'])) return;   // we would not know our own address for the links
   if ((int)setting('cron_at', '0') > now() - 600) return; setSetting('cron_at', (string)now());
   foreach (q("SELECT * FROM fgm_leagues WHERE next_due IS NOT NULL AND next_due > 0")->fetchAll() as $l) {
     $s = schedOf($l); $h = (int)($s['remind'] ?? 0);
     if ($h > 0 && (int)$l['reminded'] !== (int)$l['sim_no'] && now() >= (int)$l['next_due'] - $h * 3600 && now() < (int)$l['next_due']) {
-      foreach (missingGms($l) as $g) sendMail($g['email'], "{$l['name']}: moves due " . ($h >= 24 ? 'tomorrow' : 'soon'), "Hi {$g['name']},\n\nthe next sim in {$l['name']} is planned for " . gmdate('D j M, H:i', (int)$l['next_due'] - (int)($s['tz'] ?? 0) * 60) . " (league time). You haven't submitted your moves yet:\n\n" . baseUrl() . "/\n");
+      foreach (missingGms($l) as $g) sendMail($g['email'], "{$l['name']}: moves due " . ($h >= 24 ? 'tomorrow' : 'soon'), "Hi {$g['name']},\n\nthe next sim in {$l['name']} is planned for " . leagueTime($s, (int)$l['next_due']) . " (league time). You haven't submitted your moves yet:\n\n" . baseUrl() . "/\n");
       q("UPDATE fgm_leagues SET reminded=? WHERE id=?", [$l['sim_no'], $l['id']]);
     }
   }
+}
+/* what should the sim server do for this league right now? 'sim', 'join' (put approved GMs into the game) or nothing */
+function simDue(array $l): string {
+  $s = schedOf($l); if ((int)$l['rev'] < 1 || (empty($s['auto']) && empty($s['deadline']))) return '';
+  if ((int)$l['comm_state'] < 0 || (int)$l['auto_next'] > now() || simLocked($l)) return '';
+  if (!empty($s['deadline']) && (int)$l['next_due'] > 0 && now() >= (int)$l['next_due']) return 'sim';
+  if (!empty($s['auto']) && (int)$l['comm_state'] !== 1 && (int)$l['hold_until'] <= now() && count(activeGms((int)$l['id'])) && !missingGms($l) && !openTrades((int)$l['id'])
+    && !one("SELECT id FROM fgm_members WHERE league_id=? AND status IN ('pending','approved')", [$l['id']])) return 'sim';
+  // while the commissioner has the league open, their browser adds new GMs itself
+  if ((int)$l['comm_seen'] < now() - 180 && one("SELECT id FROM fgm_members WHERE league_id=? AND status='approved'", [$l['id']])) return 'join';
+  return '';
 }
 function tradeRow(array $t): array { return ['id' => (int)$t['id'], 'sim' => (int)$t['sim_no'], 'from_club' => $t['from_club'], 'to_club' => $t['to_club'], 'from_user' => (int)$t['from_user'], 'to_user' => (int)$t['to_user'], 'pid' => $t['pid'], 'pname' => $t['pname'], 'from_name' => $t['from_name'], 'to_name' => $t['to_name'], 'fee' => (int)$t['fee'], 'deal' => json_decode((string)$t['deal'], true), 'terms' => json_decode((string)$t['terms'], true), 'status' => $t['status'], 'turn' => $t['turn'], 'note' => $t['note'], 'result' => $t['result'], 'updated' => (int)$t['updated']]; }
 function cleanDealArr($d): ?array { if (!is_array($d)) return null; $inst = max(1, min(4, (int)($d['inst'] ?? 1))); $so = in_array((int)($d['sellOn'] ?? 0), [0, 5, 10, 15, 20, 25, 30], true) ? (int)$d['sellOn'] : 0; $ad = []; foreach (array_slice((array)($d['addOns'] ?? []), 0, 5) as $a) { if (!is_array($a) || !in_array($a['c'] ?? '', ['apps', 'goals', 'promo', 'trophy', 'cap'], true)) continue; $amt = max(0, min(500000000, (int)($a['amt'] ?? 0))); if ($amt) $ad[] = ['c' => $a['c'], 'n' => max(0, min(200, (int)($a['n'] ?? 0))), 'amt' => $amt]; } return ['inst' => $inst, 'sellOn' => $so, 'addOns' => $ad]; }
@@ -242,7 +278,7 @@ case 'admin': {
   if ($op === 'delete') { $id = (int)arg('user'); if ($id === (int)$u['id']) fail(400, "You can't delete yourself."); if (one("SELECT id FROM fgm_leagues WHERE owner=?", [$id])) fail(400, 'This user is commissioner of a league. Delete or hand over the league first.'); q("DELETE FROM fgm_members WHERE user_id=?", [$id]); q("DELETE FROM fgm_sessions WHERE user_id=?", [$id]); q("DELETE FROM fgm_users WHERE id=?", [$id]); }
   $users = array_map(fn($r) => ['id' => (int)$r['id'], 'email' => $r['email'], 'name' => $r['name'], 'admin' => (bool)$r['is_admin'], 'created' => (int)$r['created']], q("SELECT * FROM fgm_users ORDER BY created")->fetchAll());
   $bytes = 0; if (is_dir("$DATA/leagues")) foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator("$DATA/leagues", FilesystemIterator::SKIP_DOTS)) as $f) $bytes += $f->getSize();
-  out(['registration' => setting('registration', $CFG['registration'] ?? 'invite'), 'site_name' => setting('site_name', $CFG['site_name'] ?? 'Football GM Online'), 'users' => $users, 'leagues' => (int)q("SELECT COUNT(*) FROM fgm_leagues")->fetchColumn(), 'league_create' => setting('league_create', 'admins'), 'max_leagues' => (int)setting('max_leagues', '3'), 'storage' => $bytes]);
+  out(['registration' => setting('registration', $CFG['registration'] ?? 'invite'), 'site_name' => setting('site_name', $CFG['site_name'] ?? 'Football GM Online'), 'users' => $users, 'leagues' => (int)q("SELECT COUNT(*) FROM fgm_leagues")->fetchColumn(), 'league_create' => setting('league_create', 'admins'), 'max_leagues' => (int)setting('max_leagues', '3'), 'storage' => $bytes, 'worker' => workerAlive()]);
 }
 
 /* ----- leagues ----- */
@@ -281,21 +317,51 @@ case 'league_delete': {
 /* commissioner uploads the league file after every sim (raw gzip body) */
 case 'publish': {
   [$u, $l] = needCommissioner((int)($_GET['league'] ?? 0));
-  $sim = (int)($_GET['sim'] ?? -1); $rev = (int)($_GET['rev'] ?? 0); $fid = preg_replace('/[^a-z0-9]/i', '', (string)($_GET['file_id'] ?? ''));
+  $sim = (int)($_GET['sim'] ?? -1); $fid = preg_replace('/[^a-z0-9]/i', '', (string)($_GET['file_id'] ?? ''));
   if ($sim < 0 || !$fid) fail(400, 'Missing sim number or file id.');
-  if ($l['file_id'] && $l['file_id'] !== $fid) fail(409, 'This league online belongs to a different game file.');
-  if ($sim < (int)$l['sim_no']) fail(409, "The online league is already at sim #{$l['sim_no']}. You are publishing an older state (sim #$sim).");
   $data = rawBody(MAX_LEAGUE_BYTES); if (substr($data, 0, 2) !== "\x1f\x8b" && $data[0] !== '{') fail(400, 'Not a league file.');
-  $d = leagueDir((int)$l['id']);
-  if (is_file("$d/league.fgmleague")) @copy("$d/league.fgmleague", "$d/previous.fgmleague");
-  if (file_put_contents("$d/league.tmp", $data) === false || !rename("$d/league.tmp", "$d/league.fgmleague")) fail(500, 'Could not save the league file (check that the data folder is writable).');
-  $newRev = (int)$l['rev'] + 1;
+  rememberUrl(); $d = leagueDir((int)$l['id']); $mx = leagueMutex((int)$l['id']); $l = league((int)$l['id']);
+  if (isWorker() ? !holdsLock($l) : simLocked($l)) fail(409, 'The server is playing a sim right now. Try again in a minute.', 'locked');
+  if ($l['file_id'] && $l['file_id'] !== $fid) fail(409, 'This league online belongs to a different game file.');
+  if (isset($_GET['base']) && (int)$l['rev'] > 0 && (int)$_GET['base'] !== (int)$l['rev']) fail(409, 'The league on the server has changed since you loaded it.', 'conflict');
+  if ($sim < (int)$l['sim_no']) fail(409, "The online league is already at sim #{$l['sim_no']}. You are publishing an older state (sim #$sim).", 'conflict');
+  // a draft is the commissioner's unfinished work between two sims: only the commissioner and the sim server can read it
+  $draft = ($_GET['draft'] ?? '') === '1'; if ($draft && ($sim !== (int)$l['sim_no'] || (int)$l['rev'] < 1)) fail(409, 'Publish the league first.');
+  $file = $draft ? 'draft' : 'league'; $newSim = $sim > (int)$l['sim_no'];
+  if (file_put_contents("$d/$file.tmp", $data) !== strlen($data)) fail(500, 'Could not save the league file (check that the data folder is writable and has free space).');
+  if ($newSim && is_file("$d/league.fgmleague")) @copy("$d/league.fgmleague", "$d/previous.fgmleague");
+  if (!rename("$d/$file.tmp", "$d/$file.fgmleague")) fail(500, 'Could not save the league file (check that the data folder is writable).');
+  if (!$draft && ($_GET['keep_draft'] ?? '') !== '1') @unlink("$d/draft.fgmleague");
   // one sim per deadline: a sim played before the deadline uses up that slot — the next one counts from the deadline, not from now
-  if ($sim > (int)$l['sim_no']) { $prev = (int)($l['next_due'] ?? 0); $hold = $prev > now() ? $prev : 0; q("UPDATE fgm_leagues SET next_due=?, hold_until=? WHERE id=?", [nextDue(schedOf($l), max(now(), $prev)), $hold, $l['id']]); }
-  q("UPDATE fgm_leagues SET file_id=?, sim_no=?, rev=?, season=?, game_date=?, updated=? WHERE id=?", [$fid, $sim, $newRev, (int)($_GET['season'] ?? 0), substr(preg_replace('/[^0-9-]/', '', (string)($_GET['date'] ?? '')), 0, 12), now(), $l['id']]);
+  if ($newSim) { $prev = (int)($l['next_due'] ?? 0); $hold = $prev > now() ? $prev : 0; q("UPDATE fgm_leagues SET next_due=?, hold_until=? WHERE id=?", [nextDue(schedOf($l), max(now(), $prev)), $hold, $l['id']]); }
+  $own = isset($_GET['own']) ? max(0, min(2, (int)$_GET['own'])) : (int)$l['comm_state'];
+  q("UPDATE fgm_leagues SET file_id=?, sim_no=?, rev=?, season=?, game_date=?, updated=?, comm_state=? WHERE id=?", [$fid, $sim, (int)$l['rev'] + 1, (int)($_GET['season'] ?? 0), substr(preg_replace('/[^0-9-]/', '', (string)($_GET['date'] ?? '')), 0, 12), now(), $own, $l['id']]);
+  if (isWorker() && $newSim) q("UPDATE fgm_leagues SET lock_until=0, auto_at=?, auto_sim=? WHERE id=?", [now(), $sim, $l['id']]);   // GMs can submit for the next sim straight away
+  if ($mx) { flock($mx, LOCK_UN); fclose($mx); }
   // email GMs about a new sim (optional)
-  if ($sim > (int)$l['sim_no'] && ($_GET['notify'] ?? '') === '1') foreach (q("SELECT u.email, u.name FROM fgm_members m JOIN fgm_users u ON u.id=m.user_id WHERE m.league_id=? AND m.status='active' AND m.role='gm'", [$l['id']])->fetchAll() as $g) sendMail($g['email'], "{$l['name']}: sim #$sim is ready", "Hi {$g['name']},\n\nthe commissioner has played sim #$sim in {$l['name']}. Log in, make your moves and submit them:\n\n" . baseUrl() . "/\n");
+  if ($newSim && ($_GET['notify'] ?? '') === '1') foreach (q("SELECT u.email, u.name FROM fgm_members m JOIN fgm_users u ON u.id=m.user_id WHERE m.league_id=? AND m.status='active' AND (m.role='gm' OR ?=1)", [$l['id'], isWorker() ? 1 : 0])->fetchAll() as $g) sendMail($g['email'], "{$l['name']}: sim #$sim is ready", "Hi {$g['name']},\n\nsim #$sim in {$l['name']} has been played. Log in to see the results and make your next moves:\n\n" . baseUrl() . "/\n");
   out(['league' => publicLeague(league((int)$l['id']), (int)$u['id'])]);
+}
+
+/* ----- sim server ----- */
+case 'sim_ping': { if (!isWorker()) fail(403, 'Sim server only.'); setSetting('worker_at', (string)now()); out(); }
+case 'sim_next': {
+  if (!isWorker()) fail(403, 'Sim server only.'); setSetting('worker_at', (string)now());
+  foreach (q("SELECT * FROM fgm_leagues WHERE sched IS NOT NULL AND rev>0 ORDER BY auto_at")->fetchAll() as $l) {
+    $kind = simDue($l); if (!$kind) continue; $tok = randTok(16);
+    if (q("UPDATE fgm_leagues SET lock_until=?, lock_tok=? WHERE id=? AND lock_until<=? AND rev=?", [now() + SIM_LOCK, $tok, $l['id'], now(), $l['rev']])->rowCount() === 1) out(['job' => ['league' => (int)$l['id'], 'kind' => $kind, 'lock' => $tok, 'sim' => (int)$l['sim_no'], 'name' => $l['name']]]);
+  }
+  out(['job' => null]);
+}
+case 'sim_done': {
+  if (!isWorker()) fail(403, 'Sim server only.'); $l = league((int)arg('league'));
+  if (!hash_equals((string)$l['lock_tok'], (string)arg('lock', ''))) fail(409, 'This job has expired.');
+  if (arg('release')) { q("UPDATE fgm_leagues SET lock_until=0, lock_tok=NULL WHERE id=?", [$l['id']]); out(); }   // the sim server is restarting
+  if (arg('ok')) { q("UPDATE fgm_leagues SET lock_until=0, lock_tok=NULL, auto_fails=0, auto_err=NULL, auto_next=0 WHERE id=?", [$l['id']]); out(); }
+  $n = (int)$l['auto_fails'] + 1; $wait = [60, 300, 900, 3600][min(3, $n - 1)]; $err = cleanStr(arg('error', 'Unknown error'), 240);
+  q("UPDATE fgm_leagues SET lock_until=0, lock_tok=NULL, auto_fails=?, auto_err=?, auto_next=? WHERE id=?", [$n, $err, now() + $wait, $l['id']]);
+  if ($n === 3) mailUser((int)$l['owner'], "{$l['name']}: the automatic sim needs you", "the server could not play the next sim in {$l['name']} after 3 tries. Nothing is lost: the league is unchanged and the server keeps trying every hour.\n\nYou can open the league and press \"Play sim\" yourself.\n\nError: $err");
+  out(['retry_in' => $wait]);
 }
 
 /* club list for the claim screen (JSON) */
@@ -308,20 +374,23 @@ case 'meta': {
 
 case 'league_file': {
   [$u, $l, $m] = needMember((int)($_GET['league'] ?? 0));
-  $f = leagueDir((int)$l['id']) . '/league.fgmleague'; if (!is_file($f)) fail(404, 'The commissioner has not published this league yet.');
+  $f = leagueDir((int)$l['id']) . '/league.fgmleague'; $dr = leagueDir((int)$l['id']) . '/draft.fgmleague'; if ((int)$l['owner'] === (int)$u['id'] && is_file($dr)) $f = $dr;
+  if (!is_file($f)) fail(404, 'The commissioner has not published this league yet.');
   header('Content-Type: application/octet-stream'); header('X-Sim: ' . $l['sim_no']); header('X-Rev: ' . $l['rev']); header('Content-Length: ' . filesize($f)); readfile($f); exit;
 }
 
 case 'league_info': {
   $u = needUser(); $l = leagueArg(); $uid = (int)$u['id']; $isComm = (int)$l['owner'] === $uid; $m = membership((int)$l['id'], $uid);
   $inv = (string)arg('invite', ''); $invite = $inv ? inviteRow($inv) : null;
+  if ($isComm && !isWorker() && (int)$l['comm_seen'] < now() - 45) q("UPDATE fgm_leagues SET comm_seen=? WHERE id=?", [now(), $l['id']]);
   $canSee = $isComm || ($m && $m['status'] !== 'rejected') || $l['join_mode'] === 'open' || ($l['join_mode'] === 'code' && strtoupper((string)arg('code', '')) === $l['join_code']) || ($invite && (int)$invite['league_id'] === (int)$l['id'] && inviteOk($invite));
   if (!$canSee) fail(403, 'You need an invite or join code for this league.');
   $meta = leagueMeta((int)$l['id']); $taken = takenClubs((int)$l['id']);
   $free = array_values(array_filter($meta['clubs'] ?? [], fn($c) => empty($c['gm']) && empty($taken[$c['id']])));
   $r = ['league' => publicLeague($l, $uid), 'me' => $m ? ['role' => $m['role'], 'club_id' => $m['club_id'], 'club_name' => $m['club_name'], 'status' => $m['status']] : null, 'free_clubs' => $free];
   if ($isComm || ($m && $m['status'] === 'active')) $r['members'] = array_map(fn($x) => ['id' => (int)$x['id'], 'user_id' => (int)$x['user_id'], 'name' => $x['name'], 'email' => $isComm ? $x['email'] : null, 'role' => $x['role'], 'club_id' => $x['club_id'], 'club_name' => $x['club_name'], 'status' => $x['status'], 'submitted' => $x['sub'] ? (int)$x['sub'] : null], q("SELECT m.*, u.name, u.email, s.created AS sub FROM fgm_members m JOIN fgm_users u ON u.id=m.user_id LEFT JOIN fgm_submissions s ON s.league_id=m.league_id AND s.user_id=m.user_id AND s.sim_no=? WHERE m.league_id=? ORDER BY m.created", [$l['sim_no'], $l['id']])->fetchAll());
-  if ($isComm || ($m && $m['status'] === 'active')) { $s = schedOf($l); $mi = missingGms($l); $r['sched'] = $s ?: null; $r['next_due'] = $l['next_due'] ? (int)$l['next_due'] : null; $r['hold_until'] = (int)($l['hold_until'] ?? 0) > now() ? (int)$l['hold_until'] : 0; $r['all_in'] = count(activeGms((int)$l['id'])) > 0 && !$mi; $r['open_trades'] = openTrades((int)$l['id']); $lp = one("SELECT MAX(id) AS id FROM fgm_posts WHERE league_id=?", [$l['id']]); $r['last_post'] = (int)($lp['id'] ?? 0); }
+  if ($isComm || ($m && $m['status'] === 'active')) { $s = schedOf($l); $mi = missingGms($l); $r['sched'] = $s ?: null; $r['next_due'] = $l['next_due'] ? (int)$l['next_due'] : null; $r['hold_until'] = (int)($l['hold_until'] ?? 0) > now() ? (int)$l['hold_until'] : 0; $r['all_in'] = count(activeGms((int)$l['id'])) > 0 && !$mi; $r['open_trades'] = openTrades((int)$l['id']); $lp = one("SELECT MAX(id) AS id FROM fgm_posts WHERE league_id=?", [$l['id']]); $r['last_post'] = (int)($lp['id'] ?? 0); $r['worker'] = workerAlive(); $r['simming'] = simLocked($l); $r['auto_at'] = (int)$l['auto_at'] ?: null; $r['auto_sim'] = (int)$l['auto_sim']; }
+  if ($isComm) { $r['auto_err'] = (int)$l['auto_fails'] ? $l['auto_err'] : null; $r['comm_state'] = (int)$l['comm_state']; }
   if ($isComm) { $r['invites'] = array_map(fn($x) => ['id' => (int)$x['id'], 'email' => $x['email'], 'link' => baseUrl() . '/?invite=' . $x['token'], 'used' => !inviteOk($x), 'uses' => (int)$x['uses'], 'max' => (int)$x['max_uses'], 'created' => (int)$x['created']], q("SELECT * FROM fgm_invites WHERE league_id=? ORDER BY created DESC LIMIT 100", [$l['id']])->fetchAll()); }
   out($r);
 }
@@ -387,6 +456,7 @@ case 'submit': {
   [$u, $l, $m] = needMember((int)($_GET['league'] ?? 0));
   if (!$m || $m['role'] !== 'gm' || $m['status'] !== 'active') fail(403, 'You need an approved club to submit moves.');
   $sim = (int)($_GET['sim'] ?? -1); if ($sim !== (int)$l['sim_no']) fail(409, "The league is at sim #{$l['sim_no']}, your moves are for sim #$sim. Reload the league first.");
+  if (simLocked($l)) fail(409, 'The sim is being played right now. Reload the league in a minute — new moves count for the next sim.', 'locked');
   $data = rawBody(MAX_TEAM_BYTES); $d = leagueDir((int)$l['id']);
   file_put_contents("$d/sub/{$sim}_{$u['id']}.fgmteam", $data);
   $note = cleanStr($_GET['note'] ?? '', 160);
@@ -394,7 +464,7 @@ case 'submit': {
   else q("INSERT INTO fgm_submissions (league_id, sim_no, user_id, club_id, note, size, created) VALUES (?, ?, ?, ?, ?, ?, ?)", [$l['id'], $sim, $u['id'], $m['club_id'], $note, strlen($data), now()]);
   foreach (glob("$d/sub/*.fgmteam") ?: [] as $f) { if ((int)explode('_', basename($f))[0] < $sim - 4) @unlink($f); }
   $l = league((int)$l['id']); $allIn = !missingGms($l);
-  if ($allIn && (int)$l['all_in_sent'] !== $sim) { q("UPDATE fgm_leagues SET all_in_sent=? WHERE id=?", [$sim, $l['id']]); $ot = openTrades((int)$l['id']); mailUser((int)$l['owner'], "{$l['name']}: all moves are in", "every GM has submitted their moves for sim #$sim." . ($ot ? " $ot transfer proposal(s) between GMs are still open." : "") . " You can play the next sim."); }
+  if ($allIn && (int)$l['all_in_sent'] !== $sim) { q("UPDATE fgm_leagues SET all_in_sent=? WHERE id=?", [$sim, $l['id']]); $ot = openTrades((int)$l['id']); mailUser((int)$l['owner'], "{$l['name']}: all moves are in", "every GM has submitted their moves for sim #$sim." . ($ot ? " $ot transfer proposal(s) between GMs are still open." : "") . " " . (workerAlive() && !empty(schedOf($l)['auto']) ? " The server plays the next sim by itself" . ((int)$l['comm_state'] === 1 ? " once you mark your own moves as ready." : ".") : " You can play the next sim.")); }
   out(['at' => now(), 'all_in' => $allIn]);
 }
 
@@ -425,8 +495,8 @@ case 'site': {
 /* ----- schedule ----- */
 case 'league_sched': {
   [$u, $l] = needCommissioner((int)arg('league')); $s = (array)arg('sched', []);
-  $clean = ['days' => array_values(array_filter(array_map('intval', (array)($s['days'] ?? [])), fn($d) => $d >= 1 && $d <= 7)), 'time' => preg_match('/^\d{1,2}:\d{2}$/', (string)($s['time'] ?? '')) ? (string)$s['time'] : '', 'tz' => max(-900, min(900, (int)($s['tz'] ?? 0))), 'remind' => max(0, min(72, (int)($s['remind'] ?? 0))), 'auto' => !empty($s['auto']), 'deadline' => !empty($s['deadline'])];
-  q("UPDATE fgm_leagues SET sched=?, next_due=?, reminded=-1, hold_until=0 WHERE id=?", [json_encode($clean), nextDue($clean, now()), $l['id']]);
+  $clean = ['days' => array_values(array_filter(array_map('intval', (array)($s['days'] ?? [])), fn($d) => $d >= 1 && $d <= 7)), 'time' => preg_match('/^\d{1,2}:\d{2}$/', (string)($s['time'] ?? '')) ? (string)$s['time'] : '', 'tz' => max(-900, min(900, (int)($s['tz'] ?? 0))), 'remind' => max(0, min(72, (int)($s['remind'] ?? 0))), 'zone' => in_array((string)($s['zone'] ?? ''), DateTimeZone::listIdentifiers(DateTimeZone::ALL_WITH_BC), true) ? (string)$s['zone'] : '', 'auto' => !empty($s['auto']), 'deadline' => !empty($s['deadline'])];
+  rememberUrl(); q("UPDATE fgm_leagues SET sched=?, next_due=?, reminded=-1, hold_until=0, auto_fails=0, auto_next=0, auto_err=NULL WHERE id=?", [json_encode($clean), nextDue($clean, now()), $l['id']]);
   $l = league((int)$l['id']); out(['sched' => $clean, 'next_due' => $l['next_due'] ? (int)$l['next_due'] : null]);
 }
 
@@ -441,8 +511,9 @@ case 'post': {
   [$u, $l, $m] = needMember((int)arg('league')); $body = trim(mb_substr(str_replace("\r", '', (string)arg('body', '')), 0, 2000)); if ($body === '') fail(400, 'Write something first.');
   $last = one("SELECT created FROM fgm_posts WHERE league_id=? AND user_id=? ORDER BY id DESC LIMIT 1", [$l['id'], $u['id']]); if ($last && (int)$last['created'] > now() - 5) fail(429, 'Slow down a little.');
   q("INSERT INTO fgm_posts (league_id, user_id, body, created) VALUES (?, ?, ?, ?)", [$l['id'], $u['id'], $body, now()]);
+  $newId = (int)db()->lastInsertId();
   if (arg('notify')) { $uids = array_map(fn($g) => (int)$g['user_id'], activeGms((int)$l['id'])); $uids[] = (int)$l['owner']; foreach (array_unique($uids) as $id) if ($id !== (int)$u['id']) mailUser($id, "{$l['name']}: {$u['name']} posted on the league board", mb_substr($body, 0, 600)); }
-  out(['id' => (int)db()->lastInsertId()]);
+  out(['id' => $newId]);
 }
 case 'post_delete': {
   [$u, $l, $m] = needMember((int)arg('league')); $p = one("SELECT * FROM fgm_posts WHERE id=? AND league_id=?", [(int)arg('id'), $l['id']]); if (!$p) fail(404, 'Post not found.');
@@ -463,8 +534,9 @@ case 'trade_create': {
   $pid = cleanStr(arg('pid', ''), 24); if (one("SELECT id FROM fgm_trades WHERE league_id=? AND pid=? AND from_club=? AND status IN ('pending','countered','accepted')", [$l['id'], $pid, $from])) fail(409, 'You already have an open offer for this player.');
   $terms = (array)arg('terms', []); $t = []; foreach (['wage', 'years', 'bonus', 'rel', 'bonusGoal', 'appFee', 'rise', 'relCut', 'loyalty', 'promoBonus'] as $k) $t[$k] = max(0, (int)($terms[$k] ?? 0)); $t['status'] = in_array($terms['status'] ?? '', ['key', 'first', 'rotation', 'backup'], true) ? $terms['status'] : 'rotation';
   q("INSERT INTO fgm_trades (league_id, sim_no, from_club, to_club, from_user, to_user, pid, pname, from_name, to_name, fee, deal, terms, status, turn, note, created, updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', 'seller', ?, ?, ?)", [$l['id'], $l['sim_no'], $from, $to, $u['id'], $sellerUid, $pid, cleanStr(arg('pname', ''), 120), cleanStr(arg('from_name', ''), 120), cleanStr(arg('to_name', ''), 120), max(0, min(2000000000, (int)arg('fee', 0))), json_encode(cleanDealArr(arg('deal'))), json_encode($t), cleanStr(arg('note', ''), 240), now(), now()]);
+  $newId = (int)db()->lastInsertId();   // read it now: later queries reset it
   mailUser($sellerUid, "{$l['name']}: offer for " . cleanStr(arg('pname', ''), 120), "{$u['name']} (" . cleanStr(arg('from_name', ''), 120) . ") offers " . number_format((int)arg('fee', 0), 0, '.', ',') . " for " . cleanStr(arg('pname', ''), 120) . ".\n" . (cleanStr(arg('note', ''), 240) ? "Message: " . cleanStr(arg('note', ''), 240) . "\n" : "") . "\nOpen your club in the league to accept, decline or make a counter-offer.");
-  out(['id' => (int)db()->lastInsertId()]);
+  out(['id' => $newId]);
 }
 case 'trades': {
   [$u, $l, $m] = needMember((int)arg('league')); $isComm = (int)$l['owner'] === (int)$u['id'];
@@ -488,6 +560,7 @@ case 'trade_respond': {
 }
 case 'trade_done': {
   [$u, $l] = needCommissioner((int)arg('league')); $t = one("SELECT * FROM fgm_trades WHERE id=? AND league_id=?", [(int)arg('id'), $l['id']]); if (!$t) fail(404, 'Offer not found.');
+  if (in_array($t['status'], ['done', 'failed'], true)) out();   // reported before (the sim server may repeat a report after a crash)
   $st = arg('status') === 'failed' ? 'failed' : 'done'; $res = cleanStr(arg('result', ''), 240);
   q("UPDATE fgm_trades SET status=?, result=?, updated=? WHERE id=?", [$st, $res, now(), $t['id']]);
   foreach ([(int)$t['from_user'], (int)$t['to_user']] as $id) mailUser($id, "{$l['name']}: {$t['pname']} — " . ($st === 'done' ? 'transfer processed' : 'transfer failed'), $res ?: ($st === 'done' ? 'The transfer was processed in the last sim.' : 'The transfer could not be completed.'));

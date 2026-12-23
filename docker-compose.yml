@@ -1,4 +1,5 @@
-# Football GM Online — the game (PHP/Apache) and its database (MariaDB).
+# Football GM Online — the game (PHP/Apache), its database (MariaDB) and the sim server
+# that plays the scheduled sims of online leagues.
 # Coolify fills in SERVICE_PASSWORD_* automatically the first time you deploy.
 services:
   app:
@@ -15,6 +16,7 @@ services:
       - SMTP_PORT=${SMTP_PORT:-587}
       - SMTP_USER=${SMTP_USER:-}
       - SMTP_PASS=${SMTP_PASS:-}
+      - SIM_TOKEN=${SERVICE_PASSWORD_SIM}
     volumes:
       - fgm-data:/var/www/html/data
     depends_on:
@@ -25,6 +27,17 @@ services:
       interval: 30s
       timeout: 5s
       retries: 3
+  sim:
+    build:
+      context: .
+      dockerfile: sim-server/Dockerfile
+    restart: unless-stopped
+    environment:
+      - GAME_URL=http://app
+      - SIM_TOKEN=${SERVICE_PASSWORD_SIM}
+    depends_on:
+      app:
+        condition: service_healthy
   db:
     image: mariadb:11
     restart: unless-stopped

@@ -115,7 +115,7 @@ hr.sep{border:0;border-top:1px solid var(--line-2);margin:12px 0}
 .btn-group button{border:0;background:var(--panel);padding:6px 11px;font-weight:600;font-size:13.5px;cursor:pointer;color:var(--ink-2)}
 .btn-group button+button{border-left:1px solid var(--line)}
 .btn-group button.on{background:var(--accent-soft);color:var(--accent-2)}
-input[type=text],input[type=number],input[type=password],select,textarea{font:inherit;font-size:14px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:var(--r-s);padding:7px 9px;width:100%}
+input[type=text],input[type=number],input[type=password],input[type=email],input[type=time],select,textarea{font:inherit;font-size:14px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:var(--r-s);padding:7px 9px;width:100%}
 textarea{min-height:80px;resize:vertical}
 input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
 .qt::before{content:"“"}.qt::after{content:"”"}
@@ -9072,7 +9072,7 @@ const viewerClub = () => App.clubId && G ? G.clubs[App.clubId] : null;
 const canSim = () => App.role === "solo" || App.role === "commissioner";
 const isComm = () => App.role === "solo" || App.role === "commissioner";
 function myClubActs() { const c = viewerClub(); return !!(c && !womenHead(c) && (App.role === "gm" || App.role === "solo" || (App.role === "commissioner" && c.human && c.human === App.gmId))); }
-function touch() { App.changedAt = Date.now(); autosave(); }
+function touch() { App.changedAt = Date.now(); if (App.online && App.online.role === "comm") { G.meta.onlineDirty = 1; queueUpload(); } autosave(); }
 
 /* ---------- router ---------- */
 function go(route, arg) { const h = "#/" + route + (arg ? "/" + arg : ""); if (location.hash === h) render(); else location.hash = h; }
@@ -9149,8 +9149,10 @@ function renderTop() {
   const orders = c ? c.orders.length : 0;
   let right = "";
   if (c && myClubActs()) right += `<a class="btn ghost" href="#/orders">Orders <span class="num">${orders}</span></a>`;
-  if (canSim() && App.online && App.online.auto && commClub() && (App.online.info || {}).sched && App.online.info.sched.auto) right += `<button class="btn ${commReady() ? "" : "ghost"}" data-a="commReady" title="Early automatic sims wait until your own moves are done">${commReady() ? "Ready ✓" : "Ready?"}</button>`;
-  if (canSim()) right += `<button class="btn pri" data-a="sim1" ${App.simming ? "disabled" : ""}>Play sim</button><button class="btn" data-a="simMenu" title="More sim options">More</button>`;
+  if (App.online && App.online.newer) { right += `<button class="btn pri" data-a="olReload">${App.online.newer.sim > G.meta.simNo ? `Load new sim #${App.online.newer.sim}` : "Load the newer version"}</button>`; }
+  else if (canSim() && App.online && App.online.auto && commClub() && (App.online.info || {}).sched && App.online.info.sched.auto) right += `<button class="btn ${commReady() ? "" : "ghost"}" data-a="commReady" title="Early automatic sims wait until your own moves are done">${commReady() ? "Ready ✓" : "Ready?"}</button>`;
+  if (App.online && App.online.newer) { /* nothing else makes sense before the newer version is loaded */ }
+  else if (canSim()) right += `<button class="btn pri" data-a="sim1" ${App.simming ? "disabled" : ""}>Play sim</button><button class="btn" data-a="simMenu" title="More sim options">More</button>`;
   else if (App.role === "gm" && App.online) right += (App.online.serverSim > G.meta.simNo ? `<button class="btn pri" data-a="olReload">Load new sim #${App.online.serverSim}</button>` : "") + `<button class="btn ${App.online.serverSim > G.meta.simNo ? "" : "pri"}" data-a="olSubmit">${App.lastExport && App.lastExportSim === G.meta.simNo && App.lastExport > App.changedAt ? "Submitted ✓" : "Submit moves"}</button>`;
   else if (App.role === "gm") right += `<button class="btn pri" data-a="exportTeam">Export team file</button>`;
   const roleTxt = (App.online ? "Online · " : "") + (App.role === "gm" ? `GM · ${esc(c ? c.short : "")}` : App.role === "commissioner" ? "Commissioner" : "");
@@ -10815,13 +10817,13 @@ A.pyFull = d => { App.filters.stDiv = d.id; go("standings"); };
 let UNDO = null; // one-level undo snapshot (memory only)
 
 async function runSims(opt) {
-  if (App.simming) return;
+  if (App.simming || !(await commFresh()) || App.simming) return;
   const c = viewerClub();
   const startSeason = G.cal.season, startSim = G.meta.simNo;
   const max = opt.n || 400;
   const multi = G.meta.mode === "multi";
   App.simming = true; closeModal();
-  if (App.online && App.role === "commissioner") { try { await onlineApplyTrades(); } catch (e) { console.warn("trades", e); } }
+  if (App.online && App.role === "commissioner") { try { await onlineReportTrades(); await onlineApplyTrades(); } catch (e) { console.warn("trades", e); } }
   try {
     UNDO = { json: JSON.stringify(G), simNo: G.meta.simNo, date: G.cal.date };
   } catch (e) { UNDO = null; }
@@ -10848,7 +10850,7 @@ async function runSims(opt) {
   render();
   const newN = G.news.filter(n => n.sim > startSim).length;
   toast(`${plural(done, "sim")} played${newN ? " · " + plural(newN, "new article") : ""}${stopWhy ? " — " + stopWhy : ""}`, 4200);
-  if (App.role === "commissioner" && App.online) { try { await onlineReportTrades(); } catch (e) { console.warn(e); } if (await onlinePublish({ notify: true })) rerender(); }
+  if (App.role === "commissioner" && App.online) { if (await onlinePublish({ notify: true })) { try { await onlineReportTrades(); } catch (e) { console.warn(e); } rerender(); } }
   else if (App.role === "commissioner") showModal(afterSimModal);
 }
 function afterSimModal() {
@@ -10857,7 +10859,7 @@ function afterSimModal() {
       <p class="ink2">Next step: export the new league file and share it with your GMs (chat group, cloud folder or e-mail). They open it, make their decisions and send their team files back.</p>`,
     foot: `<button class="btn" data-a="close">Later</button><button class="btn" data-a="exportSite">League website</button><button class="btn pri" data-a="exportLeague">Export league file</button>` };
 }
-A.sim1 = async () => { if (App.online && App.online.role === "comm" && !App.simming) { showBusy("Fetching submitted moves…"); try { const got = await onlineFetchMoves(true); if (got.some(r => !r.ok)) toast("Some submitted moves were rejected — see Sim center.", 5000); } catch (e) { toast("Couldn't fetch moves: " + e.message, 5000); } hideBusy(); }
+A.sim1 = async () => { if (App.online && App.online.role === "comm" && !App.simming) { if (!(await commFresh())) return; showBusy("Fetching submitted moves…"); try { const got = await onlineFetchMoves(true); if (got.some(r => !r.ok)) toast("Some submitted moves were rejected — see Sim center.", 5000); } catch (e) { toast("Couldn't fetch moves: " + e.message, 5000); } hideBusy(); }
   if (App.role === "commissioner" && !A._simConfirmed) { const miss = remoteClubs().filter(x => !(G.submissions[G.meta.simNo] || {})[x.id]); if (miss.length) { confirmBox("Some team files are missing", `No team file for this sim yet from: <b>${miss.map(x => esc(x.name)).join(", ")}</b>.<br><br>Their clubs keep the settings from the last file and make no new moves. Their coaches pick the team as usual.`, "Sim anyway", () => runSims({ n: 1 })); return; } } runSims({ n: 1 }); };
 A.simMenu = () => showModal(() => {
   const c = viewerClub(); const multi = G.meta.mode === "multi";
@@ -11416,7 +11418,7 @@ function loadRecord(rec) {
   G = rec.data; migrate();
   Object.assign(App, { role: rec.role, clubId: rec.clubId, gmId: rec.gmId, pinHash: rec.pinHash || "", saveKey: rec.key, lastExport: rec.lastExport || null, lastExportSim: rec.lastExportSim ?? null, changedAt: 0, online: rec.online || null });
   if (!App.online && G.meta.onlineId && ONLINE.me && rec.role === "commissioner") { const l = ONLINE.me.leagues.find(x => x.id === G.meta.onlineId && x.my.role === "commissioner"); if (l) App.online = { id: l.id, role: "comm", name: l.name }; }
-  if (App.online) { App.online.info = null; olStartPoll(); if (App.online.role === "gm") setTimeout(() => olCheckNew(false), 500); }
+  if (App.online) { App.online.info = null; olStartPoll(); if (App.online.role === "gm") setTimeout(() => olCheckNew(false), 500); else setTimeout(() => { if (G && App.online && ONLINE.user) onlineSync(true).then(autopilotStart); }, 500); }
   markDirty(); PR_CACHE = new Map(); STAND_CACHE = { key: "", data: {} }; UNDO = null;
   START.view = "home";
   go(App.clubId ? "office" : isComm() ? "sim" : "news");
@@ -11678,7 +11680,7 @@ VIEWS.settings = () => {
 A.setLocalCur = d => { PREFS.localCur = d.v === "1"; savePrefs(); rerender(); };
 A.setTheme = d => { PREFS.theme = d.v; savePrefs(); applyTheme(); rerender(); };
 A.saveManual = async () => { await saveNow(); toast("Saved"); };
-A.quit = () => { const go2 = () => { G = null; App.role = null; App.online = null; clearInterval(OL_POLL); if (ONLINE.user) onlineLoadMe().then(() => { if (!G) renderStart(); }); App.clubId = null; App.saveKey = null; UNDO = null; closeModal(); START.view = "home"; START.saves = null; history.replaceState(null, "", location.pathname + location.search); render(); }; if (App.role === "gm" && !(App.lastExport && App.lastExport > App.changedAt) && App.changedAt) confirmBox(App.online ? "Leave without submitting?" : "Leave without exporting?", App.online ? "Your work is saved in this browser, but the commissioner only sees it once you press Submit moves." : "Your work is saved in this browser, but the commissioner only sees it once you export and send your team file.", "Leave", go2); else { saveNow().then(go2); } };
+A.quit = () => { const go2 = () => { G = null; App.role = null; App.online = null; clearInterval(OL_POLL); clearInterval(AUTO_T); clearTimeout(UP_T); if (ONLINE.user) onlineLoadMe().then(() => { if (!G) renderStart(); }); App.clubId = null; App.saveKey = null; UNDO = null; closeModal(); START.view = "home"; START.saves = null; history.replaceState(null, "", location.pathname + location.search); render(); }; if (App.role === "gm" && !(App.lastExport && App.lastExport > App.changedAt) && App.changedAt) confirmBox(App.online ? "Leave without submitting?" : "Leave without exporting?", App.online ? "Your work is saved in this browser, but the commissioner only sees it once you press Submit moves." : "Your work is saved in this browser, but the commissioner only sees it once you export and send your team file.", "Leave", go2); else if (App.online && G.meta.onlineDirty && srvSims() && !App.online.newer) { showBusy("Sending your changes…"); Promise.race([onlineUpload(), new Promise(r => setTimeout(r, 15000))]).finally(() => { hideBusy(); saveNow().then(go2); }); } else { saveNow().then(go2); } };
 
 function wizFlag(id) { const h = histNat(id, WIZ.year) || {}; return h.svg ? HIST_FLAG_SVG[h.svg] : FLAG_SVG[id] || ""; }
 
@@ -11735,8 +11737,9 @@ A.intlCupDel = d => { const st = intlSt(d.s); st.customCups.splice(+d.i, 1); int
    ===================================================================== */
 
 /* ---------- League file (commissioner → GMs) ---------- */
-async function buildLeagueBlob() {
-  const payload = { format: "fgm-league", v: 6, fileId: G.meta.fileId, simNo: G.meta.simNo, exported: new Date().toISOString(), data: G };
+async function buildLeagueBlob(strip) {
+  const data = strip ? { ...G, clubs: Object.fromEntries(Object.entries(G.clubs).map(([k, c]) => [k, c && c.human ? { ...c, orders: [] } : c])), submissions: {} } : G;
+  const payload = { format: "fgm-league", v: 6, fileId: G.meta.fileId, simNo: G.meta.simNo, exported: new Date().toISOString(), data };
   return await gzipString(JSON.stringify(payload));
 }
 A.exportLeague = async () => {
@@ -12087,9 +12090,9 @@ async function api(a, opt = {}) {
   const h = {}; if (ONLINE_TOK) h["X-Auth"] = ONLINE_TOK;
   let body; if (opt.raw) { body = opt.raw; h["Content-Type"] = "application/octet-stream"; } else if (opt.body) { body = JSON.stringify(opt.body); h["Content-Type"] = "application/json"; }
   const r = await fetch(apiUrl(a, opt.q), { method: body ? "POST" : "GET", headers: h, body, cache: "no-store" });
-  if (opt.blob && r.ok) return await r.blob();
+  if (opt.blob && r.ok) { if (opt.head) opt.head(r.headers); return await r.blob(); }
   let j; try { j = await r.json(); } catch (e) { throw new Error(r.status === 404 ? "No game server found here." : "The server answered with an error (" + r.status + ")."); }
-  if (!j.ok) { if (r.status === 401 && ONLINE_TOK && a !== "login") { setToken(null); ONLINE.user = null; } throw new Error(j.error || "Server error"); }
+  if (!j.ok) { if (r.status === 401 && ONLINE_TOK && a !== "login") { setToken(null); ONLINE.user = null; } const er = new Error(j.error || "Server error"); er.code = j.code || ""; er.status = r.status; throw er; }
   return j;
 }
 function setToken(t) { ONLINE_TOK = t; try { if (t) localStorage.setItem("fgm_online_tok", t); else localStorage.removeItem("fgm_online_tok"); } catch (e) {} }
@@ -12188,16 +12191,20 @@ I.olPickQ = el => { OL_PICK.q = el.value; const pos = el.selectionStart; refresh
 A.olClaim = d => olDo(async () => { const r = await api("claim", { body: { league: OL_PICK.info.league.id, club_id: d.id } }); closeModal(); await onlineLoadMe(); ONLINE.msg = r.status === "approved" ? "Club reserved! It's yours from the next sim." : "Request sent. The commissioner will approve it."; });
 
 /* ---------- opening an online league ---------- */
-async function fetchLeague(lid) { const b = await api("league_file", { q: { league: lid }, blob: true }); const obj = await readFileSmart(b); if (obj.format !== "fgm-league" || !obj.data) throw new Error("The league file on the server is damaged."); return obj.data; }
+async function fetchLeague(lid) { let rev = null; const b = await api("league_file", { q: { league: lid }, blob: true, head: h => { rev = +h.get("X-Rev") || null; } }); const obj = await readFileSmart(b); if (obj.format !== "fgm-league" || !obj.data) throw new Error("The league file on the server is damaged."); obj.data.meta.onlineRev = rev; obj.data.meta.onlineDirty = 0; return obj.data; }
 A.olOpen = d => olDo(() => openOnline(+d.id));
-async function openOnline(lid) {
+async function openOnline(lid, keep) {
   { const l = ONLINE.me.leagues.find(x => x.id === lid); if (!l) throw new Error("League not found.");
   showBusy("Loading the league…");
   try {
     if (l.my.role === "commissioner") {
       const prev = l.file_id ? await DB.get("saves", "comm:" + l.file_id).catch(() => null) : null;
-      if (prev && prev.simNo >= l.sim_no) { loadRecord(prev); }
-      else { if (!l.published) throw new Error("Nothing published yet. Open your local save of this league and publish it."); const data = await fetchLeague(lid); G = data; migrate(); const own = Object.values(G.gms).find(g => g.local && g.clubId); Object.assign(App, { role: "commissioner", clubId: own ? own.clubId : null, gmId: own ? own.id : null, pinHash: "", saveKey: "comm:" + G.meta.fileId, lastExport: null, lastExportSim: null, changedAt: 0 }); markDirty(); PR_CACHE = new Map(); STAND_CACHE = { key: "", data: {} }; UNDO = null; go("sim"); }
+      // the copy in this browser is only good if the server has not moved on since (another device, or the sim server)
+      const pr = prev && prev.data && prev.data.meta ? prev.data.meta.onlineRev : null;
+      const usePrev = prev && (pr != null ? pr === l.rev : prev.simNo >= l.sim_no && !(l.comm_state >= 0));
+      if (prev && !usePrev && l.published && prev.data.meta.onlineDirty && prev.simNo >= l.sim_no) toast("The league on the server is newer than the copy in this browser. Your last unsent changes were dropped.", 7000);
+      if (usePrev) { loadRecord(prev); }
+      else { if (!l.published) throw new Error("Nothing published yet. Open your local save of this league and publish it."); const data = await fetchLeague(lid); G = data; migrate(); const own = Object.values(G.gms).find(g => g.local && g.clubId); Object.assign(App, { role: "commissioner", clubId: own ? own.clubId : null, gmId: own ? own.id : null, pinHash: "", saveKey: "comm:" + G.meta.fileId, lastExport: null, lastExportSim: null, changedAt: 0 }); markDirty(); PR_CACHE = new Map(); STAND_CACHE = { key: "", data: {} }; UNDO = null; try { hofSync(); } catch (e) { console.warn(e); } if (!keep) go("sim"); }
       G.meta.onlineId = lid; App.online = { id: lid, role: "comm", name: l.name }; await saveNow(); hideBusy(); render(); onlineSync(true).then(() => { autopilotStart(); tradesLoad(true); });
     } else {
       const key = "online:" + lid + ":gm"; const prev = await DB.get("saves", key).catch(() => null);
@@ -12236,7 +12243,7 @@ async function olCheckNew(force) {
     if (r.league.sim_no > G.meta.simNo) { renderTop(); if (force || !App.online.told) { App.online.told = r.league.sim_no; toast(`Sim #${r.league.sim_no} is ready — press “Load new sim” at the top.`, 6000); } }
   } catch (e) {}
 }
-A.olReload = () => olDo(async () => { const lid = App.online.id; await DB.del("saves", "online:" + lid + ":gm").catch(() => {}); await onlineLoadMe(); await openOnline(lid); });
+A.olReload = () => olDo(async () => { const lid = App.online.id; await DB.del("saves", "online:" + lid + ":gm").catch(() => {}); await onlineLoadMe(); await openOnline(lid, true); });
 
 /* ---------- commissioner: put a league online ---------- */
 function clubMetaList() {
@@ -12247,15 +12254,90 @@ async function onlinePublish(opt = {}) {
   showBusy(opt.label || "Publishing the league…");
   try {
     await onlineApplyClaims();
-    const blob = await buildLeagueBlob();
-    const r = await api("publish", { raw: blob, q: { league: App.online.id, sim: G.meta.simNo, file_id: G.meta.fileId, season: G.cal.season, date: G.cal.date, notify: opt.notify && G.meta.onlineNotify !== false ? 1 : 0 } });
+    const srv = App.online.info.league; const mid = srv.published && srv.sim_no === G.meta.simNo;   // between two sims: keep unplayed moves out of the file the GMs download
+    const keep = mid && Object.values(G.clubs).some(c => c.human && c.orders.length);
+    if (keep) await sendLeague({ draft: 1 });
+    const r = await sendLeague({ notify: opt.notify && G.meta.onlineNotify !== false ? 1 : 0, keep_draft: keep ? 1 : 0 }, mid);
+    G.meta.onlineDirty = 0; await saveNow();
     await api("meta", { body: { league: App.online.id, clubs: clubMetaList() } });
     await onlineActivate();
     if (r.league.public_site || G.meta.onlineSite) { try { await api("site_publish", { raw: new Blob([buildWebsite()], { type: "text/html" }), q: { league: App.online.id } }); } catch (e) { console.warn(e); } }
-    App.online.info = null; App.lastExport = Date.now(); App.lastExportSim = G.meta.simNo; await saveNow();
-    hideBusy(); if (!opt.quiet) toast(`Sim #${G.meta.simNo} is online${opt.notify && G.meta.onlineNotify !== false ? " — GMs were emailed" : ""}.`, 4000);
+    App.online.info = null; App.online.newer = null; App.lastExport = Date.now(); App.lastExportSim = G.meta.simNo; await saveNow();
+    hideBusy(); if (!opt.quiet) toast(`Sim #${G.meta.simNo} is online${opt.notify && ONLINE.mail && G.meta.onlineNotify !== false ? " — GMs were emailed" : ""}.`, 4000);
     return true;
-  } catch (e) { hideBusy(); toast("Publishing failed: " + e.message, 7000); return false; }
+  } catch (e) { hideBusy(); if (App.server) throw e; if (e.code === "conflict") commConflict(); toast("Publishing failed: " + e.message, 7000); return false; }
+}
+/* upload the league; every upload names the version it is based on, so two devices can never overwrite each other */
+let SENDING = 0, SEND_Q = Promise.resolve();
+function sendLeague(q, strip) { SENDING++; const p = SEND_Q.then(() => sendLeagueNow(q, strip)); SEND_Q = p.catch(() => {}).then(() => { SENDING--; }); return p; }   // one after the other
+async function sendLeagueNow(q, strip) {
+  const raw = await buildLeagueBlob(strip);
+  const r = await api("publish", { raw, q: { league: App.online.id, sim: G.meta.simNo, file_id: G.meta.fileId, season: G.cal.season, date: G.cal.date, base: G.meta.onlineRev, own: commClub() ? (commReady() ? 2 : 1) : 0, ...q } });
+  G.meta.onlineRev = r.league.rev; r.bytes = raw.size; return r;
+}
+
+/* ---------- commissioner: share the league with the sim server ---------- */
+const srvSims = () => { const r = App.online && App.online.role === "comm" && App.online.info; return !!(r && r.worker && r.sched && (r.sched.auto || r.sched.deadline)); };
+let UP_T = null, UP_BUSY = false, UP_NEXT = 0;   // big leagues are sent less often: 8 seconds, plus 6 for every MB
+function queueUpload(ms) { ms = ms || Math.max(8000, UP_NEXT - Date.now()); if (App.server || !srvSims()) return; clearTimeout(UP_T); UP_T = setTimeout(onlineUpload, ms); }
+/* the commissioner's unfinished work goes to the server as a private draft, so the next automatic sim includes it */
+async function onlineUpload() {
+  clearTimeout(UP_T); if (!G || App.server || App.simming || !srvSims() || App.online.newer || !ONLINE.user) return false;
+  if (UP_BUSY) { queueUpload(); return false; }
+  UP_BUSY = true; const g = G, at = App.changedAt;
+  try {
+    if (App.online.info.league.sim_no !== G.meta.simNo) return false;
+    const sent = await sendLeague({ draft: 1 }); UP_NEXT = Date.now() + 8000 + sent.bytes / 1048576 * 6000;
+    if (G !== g) return true;
+    App.online.info.comm_state = 0;
+    if (App.changedAt === at) G.meta.onlineDirty = 0; else queueUpload();
+    await saveNow(); renderTop(); return true;
+  } catch (e) { if (G === g) { if (e.code === "conflict") { commConflict(); toast("The server has a newer version of this league. Load it to continue.", 6000); } else queueUpload(60000); } return false; }
+  finally { UP_BUSY = false; }
+}
+document.addEventListener("visibilitychange", () => { if (document.hidden && G && App.online && G.meta.onlineDirty && srvSims()) onlineUpload(); });
+function commConflict() { if (!App.online) return; const L = App.online.info && App.online.info.league; App.online.newer = { sim: L ? L.sim_no : null }; renderTop(); }
+/* has the server moved on without us? Loads the new state quietly when nothing here would be lost. */
+async function commCheck(r) {
+  if (G.meta.onlineRev == null || r.league.rev <= G.meta.onlineRev || SENDING) return false;
+  const typing = /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || "") || document.querySelector(".modal");
+  if (!G.meta.onlineDirty && r.league.sim_no >= G.meta.simNo && !typing) {
+    const old = G.meta.simNo, lid = App.online.id; await onlineLoadMe(); await openOnline(lid, true);
+    if (G.meta.simNo > old) toast(`Sim #${G.meta.simNo} was played by the server.`, 5000); return true;
+  }
+  App.online.newer = { sim: r.league.sim_no }; renderTop(); return true;
+}
+/* before a sim by hand: are we up to date, and is the server not busy with it? */
+async function commFresh() {
+  if (!App.online || App.online.role !== "comm") return true;
+  try {
+    const r = await onlineInfo(true);
+    if (r.simming) { toast("The server is playing this sim right now. Give it a minute.", 5000); return false; }
+    if (App.online.newer || await commCheck(r)) { toast("The server has a newer version of this league. Load it to continue.", 6000); return false; }
+    return true;
+  } catch (e) { toast("Can't reach the league server: " + e.message, 6000); return false; }
+}
+
+/* ---------- the sim server (sim-server/worker.js) runs this without a browser ---------- */
+async function serverJob(job) {
+  App.server = true; ONLINE.avail = true; const lid = job.league;
+  G = await fetchLeague(lid); migrate();
+  const own = Object.values(G.gms).find(g => g.local && g.clubId);
+  Object.assign(App, { role: "commissioner", clubId: own ? own.clubId : null, gmId: own ? own.id : null, saveKey: null, online: { id: lid, role: "comm", name: "" } });
+  G.meta.onlineId = lid; markDirty(); PR_CACHE = new Map(); STAND_CACHE = { key: "", data: {} };
+  ONLINE.user = { id: 0 }; const r = await onlineInfo(true);
+  if (r.league.sim_no !== G.meta.simNo) throw new Error(`The league file is at sim #${G.meta.simNo}, the server at #${r.league.sim_no}.`);
+  let moves = [];
+  if (job.kind === "sim") {
+    await onlineReportTrades(); await onlineApplyTrades();   // first settle old reports, so no deal can happen twice
+    moves = await onlineFetchMoves(true);
+    if (moves.some(m => m.net)) throw new Error("Could not read all submitted moves.");
+    for (const m of moves) if (!m.ok && m.clubId) inboxAdd(m.clubId, "League office", "Your moves could not be used", m.msg || "The file was damaged.");
+    simStep(); delete G.submissions[G.meta.simNo - 3];
+  }
+  await onlinePublish({ notify: job.kind === "sim", quiet: true });
+  if (job.kind === "sim") try { await onlineReportTrades(); } catch (e) { console.warn("trades", e.message); }   // the next sim repeats this if it fails
+  return { sim: G.meta.simNo, date: G.cal.date, moves: moves.filter(m => m.ok).length, rejected: moves.filter(m => !m.ok).length };
 }
 A.olPublish = async () => { await onlinePublish({}); rerender(); };
 A.olCreate = () => showModal(() => ({ title: "<h2>Put this league online</h2>", size: "narrow",
@@ -12312,8 +12394,8 @@ async function onlineFetchMoves(quiet) {
   const subs = G.submissions[G.meta.simNo] || {};
   for (const it of r.items) {
     const had = subs[it.club_id]; if (had && had.onlineAt >= it.at) continue;
-    try { const b = await api("submission_file", { q: { league: App.online.id, id: it.id }, blob: true }); const tf = await readFileSmart(b); if (!tf || tf.gmId !== "u" + it.user_id) throw new Error("This file was not made by this GM — ignored."); const x = importTeamFile(tf, it.name); if (x.ok) for (const blk of (tf.teams || [tf])) if (G.submissions[G.meta.simNo] && G.submissions[G.meta.simNo][blk.clubId]) G.submissions[G.meta.simNo][blk.clubId].onlineAt = it.at; res.push(x); }
-    catch (e) { res.push({ ok: false, club: it.name, msg: e.message }); }
+    try { const b = await api("submission_file", { q: { league: App.online.id, id: it.id }, blob: true }); const tf = await readFileSmart(b); if (!tf || tf.gmId !== "u" + it.user_id) throw new Error("This file was not made by this GM — ignored."); const x = importTeamFile(tf, it.name); x.clubId = it.club_id; if (x.ok) for (const blk of (tf.teams || [tf])) if (G.submissions[G.meta.simNo] && G.submissions[G.meta.simNo][blk.clubId]) G.submissions[G.meta.simNo][blk.clubId].onlineAt = it.at; res.push(x); }
+    catch (e) { res.push({ ok: false, club: it.name, clubId: it.club_id, msg: e.message, net: !(e.status === 404) && (!!e.status || /fetch|network/i.test(e.message)) }); }
   }
   if (res.length) touch();
   return res;
@@ -12399,6 +12481,7 @@ function olAdminWindow() {
       <div class="form g2" style="margin-top:8px"><label class="f">Who can create online leagues?<select id="ola-lc">${[["all", "Everyone with an account"], ["admins", "Only admins"]].map(([v, l]) => `<option value="${v}" ${a.league_create === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>
       <label class="f">Max. online leagues per person<input id="ola-ml" type="number" min="0" max="50" value="${a.max_leagues}"><span class="h">Admins have no limit.</span></label></div>
       <p class="small muted">Storage used: ${(a.storage / 1048576).toFixed(1)} MB · ${a.leagues} leagues</p>
+      <p class="small">${a.worker ? '<span class="badge good">Sim server ready</span> <span>Leagues can play their sims without an open browser.</span>' : '<span class="badge warn">Sim server not running</span> <span>Automatic sims only work while the commissioner has the league open.</span>'}</p>
       <button class="btn" data-a="olAdminSave" style="margin-top:8px">Save</button>
       <h3 style="margin:18px 0 6px">Emails</h3>
       <p class="small ink2" style="margin-top:0">${ONLINE.mail ? "Emails are switched on. Send yourself a test to check they arrive (look in the spam folder too)." : "Emails are off: set <b>mail_from</b> in api/config.php to a mailbox on your domain."}</p>
@@ -12768,7 +12851,7 @@ A.tradeCounterOk = async () => { const t = TRADE_CT; try { await api("trade_resp
 /* commissioner: agreed deals become orders for the next sim, results go back to the server */
 async function onlineApplyTrades() {
   if (!App.online || App.online.role !== "comm") return; const list = await tradesLoad(true);
-  for (const t of list.filter(x => x.status === "accepted")) {
+  for (const t of list.filter(x => x.status === "accepted" && !(G.tradeRes || {})[x.id])) {
     const buyer = G.clubs[t.from_club]; if (!buyer) continue;
     if (buyer.orders.some(o => o.t === "gmTrade" && o.tradeId === t.id)) continue;
     buyer.orders.unshift({ id: nid("o"), t: "gmTrade", tradeId: t.id, pid: t.pid, pname: t.pname, to: t.to_club, fee: t.fee, deal: t.deal, terms: t.terms, created: G.meta.simNo });
@@ -12784,7 +12867,8 @@ async function onlineReportTrades() {
 const WEEKDAYS = [[1, "Mon"], [2, "Tue"], [3, "Wed"], [4, "Thu"], [5, "Fri"], [6, "Sat"], [7, "Sun"]];
 function schedPanel(r) {
   const s = r.sched || {}; const nd = r.next_due ? new Date(r.next_due * 1000) : null;
-  return `<section class="panel" style="margin-top:14px"><div class="panel-h"><h3>Automatic sims & reminders</h3>${App.online.auto ? '<span class="badge good">Autopilot on</span>' : ""}</div>
+  return `<section class="panel" style="margin-top:14px"><div class="panel-h"><h3>Automatic sims & reminders</h3>${!(s.auto || s.deadline) ? '<span class="badge">Off</span>' : r.simming ? '<span class="badge info">Playing now</span>' : r.auto_err ? '<span class="badge bad">Needs attention</span>' : '<span class="badge good">Autopilot on</span>'}</div>
+    ${r.auto_err ? `<div class="note bad" style="margin-bottom:12px"><b>The last automatic sim did not work.</b> <span>The league is unchanged and the server will try again. You can also press Play sim yourself.</span><br><span class="small muted">${esc(r.auto_err)}</span></div>` : ""}
     <div class="form g2">
       <div class="f"><span>Sim days</span><div class="row" style="gap:10px;flex-wrap:wrap;margin-top:4px">${WEEKDAYS.map(([v, l]) => `<label class="check"><input type="checkbox" class="ols-day" value="${v}" ${(s.days || []).includes(v) ? "checked" : ""}> ${l}</label>`).join("")}</div></div>
       <label class="f">Deadline time<input id="ols-time" type="time" value="${esc(s.time || "20:00")}"><span class="h">Your local time. GMs see the deadline in the game.</span></label>
@@ -12793,26 +12877,36 @@ function schedPanel(r) {
         <label class="check"><input id="ols-dl" type="checkbox" ${s.deadline ? "checked" : ""}> Sim automatically at the deadline, even if moves are missing</label></div>
     </div>
     <div class="row" style="margin-top:10px;gap:10px;flex-wrap:wrap"><button class="btn" data-a="olSchedSave">Save</button>${nd ? `<span class="small muted">Next deadline: <b>${fmtWhen(r.next_due)}</b></span>` : ""}${r.hold_until ? `<span class="small muted">Early sims held until <b>${fmtWhen(r.hold_until)}</b> — this deadline's sim was already played</span>` : ""}</div>
-    <p class="small muted" style="margin:10px 0 0">The game runs in your browser, not on the server — automatic sims happen while this league is open on one of your devices (a laptop or tablet left on works well). Reminder emails are sent by the server and need no open page. You get an email when all moves are in.</p>
-    <p class="small muted" style="margin:6px 0 0">One sim per deadline: if a sim is played early (because all moves were in, or you simmed by hand), the next automatic sim waits until that deadline has passed. You can always sim by hand.${commClub() ? " Because you run a club yourself, early sims also wait until you press <b>Ready</b> next to the sim button." : ""}</p></section>`;
+    ${r.worker ? `<p class="small ink2" style="margin:10px 0 0"><span class="badge good">Sim server ready</span> <span>The server plays these sims by itself. Nobody needs to have the game open.</span>${r.auto_at ? ` <span class="muted">Last automatic sim: <b>#${r.auto_sim}</b>, ${fmtWhen(r.auto_at)}</span>` : ""}</p>
+    <p class="small muted" style="margin:6px 0 0">Your own changes are sent to the server a few seconds after you make them. New GMs join by themselves once their club is approved. A club request still waiting for you holds back early sims, but not the deadline.</p>` : `<p class="small muted" style="margin:10px 0 0"><span class="badge warn">Sim server not running</span> <span>Automatic sims only happen while this league is open in your browser. The README explains how to start the sim server.</span></p>`}
+    <p class="small muted" style="margin:6px 0 0"><span>One sim per deadline: if a sim is played early (because all moves were in, or you simmed by hand), the next automatic sim waits until that deadline has passed. You can always sim by hand.</span>${commClub() ? " Because you run a club yourself, early sims also wait until you press <b>Ready</b> next to the sim button." : ""}</p></section>`;
 }
 A.olSchedSave = () => olDo(async () => {
   const days = [...document.querySelectorAll(".ols-day")].filter(x => x.checked).map(x => +x.value);
-  const sched = { days, time: olVal("ols-time") || "20:00", tz: new Date().getTimezoneOffset(), remind: +olVal("ols-rem"), auto: document.getElementById("ols-auto").checked, deadline: document.getElementById("ols-dl").checked };
+  const sched = { days, time: olVal("ols-time") || "20:00", tz: new Date().getTimezoneOffset(), zone: Intl.DateTimeFormat().resolvedOptions().timeZone || "", remind: +olVal("ols-rem"), auto: document.getElementById("ols-auto").checked, deadline: document.getElementById("ols-dl").checked };
+  if (sched.deadline && !days.length) { toast("Pick at least one sim day.", 4000); return; }
   await api("league_sched", { body: { league: App.online.id, sched } }); await onlineInfo(true); autopilotStart(); toast("Saved");
 });
 let AUTO_T = null;
 function autopilotStart() {
   clearInterval(AUTO_T); if (!App.online || App.online.role !== "comm") return;
   const s = App.online.info && App.online.info.sched; App.online.auto = !!(s && (s.auto || s.deadline));
-  if (App.online.auto) { AUTO_T = setInterval(autopilotTick, 60000); setTimeout(autopilotTick, 4000); }   // also check right away: a deadline may have passed while the game was closed
+  AUTO_T = setInterval(autopilotTick, 45000); setTimeout(autopilotTick, 4000);   // also check right away: a deadline may have passed while the game was closed
+  if (G) renderTop();
 }
 async function autopilotTick() {
-  if (!G || !App.online || App.online.role !== "comm" || App.simming || App.autoBusy) return;
+  if (!G || !App.online || App.online.role !== "comm" || App.simming || App.autoBusy || App.online.newer || !ONLINE.user) return;
   App.autoBusy = true;
   try {
-    const r = await onlineInfo(true); const s = r.sched; if (!s) return;
+    const r = await onlineInfo(true); const s = r.sched;
+    if (await commCheck(r)) return;
     if (r.league.sim_no < G.meta.simNo) { await onlinePublish({ quiet: true }); return; }
+    if (!s || !(s.auto || s.deadline) || r.simming) return;
+    if (r.worker) {   // the sim server plays the sims; we only keep it up to date
+      if ((r.members || []).some(m => m.status === "approved")) await onlinePublish({ quiet: true, label: "Adding the new GM…" });
+      else if (G.meta.onlineDirty || r.comm_state < 0) { App.online.info = App.online.info || r; await onlineUpload(); }
+      return;
+    }
     if ((r.members || []).some(m => m.status === "pending")) return;   // club requests wait for the commissioner
     const due = s.deadline && r.next_due && Date.now() >= r.next_due * 1000;
     const held = r.hold_until && Date.now() < r.hold_until * 1000;      // a sim for this deadline was already played early
@@ -12827,11 +12921,13 @@ async function autopilotTick() {
 /* the commissioner's own club: early sims wait until he marks his moves as ready */
 const commClub = () => App.online && App.online.role === "comm" ? viewerClub() : null;
 const commReady = () => !commClub() || G.meta.commReady === G.meta.simNo;
-A.commReady = () => { G.meta.commReady = G.meta.commReady === G.meta.simNo ? null : G.meta.simNo; saveNow(); renderTop(); toast(G.meta.commReady === G.meta.simNo ? "Your moves are ready — the autopilot may sim as soon as everyone is in" : "Not ready — early sims wait for you"); };
+A.commReady = () => { G.meta.commReady = G.meta.commReady === G.meta.simNo ? null : G.meta.simNo; touch(); queueUpload(300); renderTop(); toast(G.meta.commReady === G.meta.simNo ? "Your moves are ready — the autopilot may sim as soon as everyone is in" : "Not ready — early sims wait for you"); };
 const fmtWhen = t => new Date(t * 1000).toLocaleString([], { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 /* GMs: when is the next sim? */
 function nextSimNote() {
-  const r = App.online && App.online.info; if (!r || !r.next_due) return "";
+  const r = App.online && App.online.info; if (!r) return "";
+  if (r.simming) return "<b>The sim is being played right now.</b> <span>The new results will be here in a minute.</span>";
+  if (!r.next_due) return "";
   const sub = App.lastExportSim === G.meta.simNo; const s = r.sched || {};
   const when = r.hold_until && s.auto ? `<span>not before ${fmtWhen(r.hold_until)}, at the latest ${fmtWhen(r.next_due)}</span>` : `<span>${fmtWhen(r.next_due)}</span>${s.auto ? " <span>(or earlier, when all moves are in)</span>" : ""}`;
   return `<b>Next sim:</b> ${when} · ${sub ? '<span class="good">your moves are in</span>' : '<span>don\'t forget to submit your moves</span>'}`;
@@ -15429,6 +15525,27 @@ genDict([
   ["The last instalment has been paid.", "Die letzte Rate ist bezahlt.", "De laatste termijn is betaald."], ["We no longer owe the bank anything on this loan.", "Aus diesem Kredit schulden wir der Bank nichts mehr.", "Op deze lening zijn we de bank niets meer schuldig."],
   ["The bank has transferred {}.", "Die Bank hat {1} überwiesen.", "De bank heeft {1} overgemaakt."], ["We pay back {} a week for {n} years.", "Wir zahlen {2} Jahre lang {1} pro Woche zurück.", "We betalen {2} jaar lang {1} per week terug."],
   ["Paying off the loan costs {}, more than we have in the bank.", "Die Tilgung kostet {1}, mehr als wir auf dem Konto haben.", "Aflossen kost {1}, meer dan we op de bank hebben."], ["We paid {} and are free of this loan.", "Wir haben {1} bezahlt und sind diesen Kredit los.", "We hebben {1} betaald en zijn van deze lening af."]
+]);
+
+/* ---- automatic sims on the server ---- */
+addDict([
+  ["Off", "Aus", "Uit"], ["Playing now", "Wird gerade gespielt", "Wordt nu gespeeld"], ["Needs attention", "Braucht Aufmerksamkeit", "Aandacht nodig"],
+  ["The last automatic sim did not work.", "Die letzte automatische Sim hat nicht geklappt.", "De laatste automatische sim is niet gelukt."],
+  ["The league is unchanged and the server will try again. You can also press Play sim yourself.", "Die Liga ist unverändert, der Server versucht es erneut. Du kannst auch selbst auf „Sim spielen“ drücken.", "De league is ongewijzigd en de server probeert het opnieuw. Je kunt ook zelf op ‘Sim spelen’ drukken."],
+  ["Sim server ready", "Sim-Server bereit", "Simserver klaar"], ["Sim server not running", "Sim-Server läuft nicht", "Simserver draait niet"],
+  ["The server plays these sims by itself. Nobody needs to have the game open.", "Der Server spielt diese Sims von selbst. Niemand muss das Spiel offen haben.", "De server speelt deze sims vanzelf. Niemand hoeft het spel open te hebben."],
+  ["Last automatic sim:", "Letzte automatische Sim:", "Laatste automatische sim:"],
+  ["Your own changes are sent to the server a few seconds after you make them. New GMs join by themselves once their club is approved. A club request still waiting for you holds back early sims, but not the deadline.", "Deine eigenen Änderungen gehen wenige Sekunden später an den Server. Neue Manager kommen von selbst dazu, sobald ihr Verein bestätigt ist. Eine offene Vereinsanfrage hält frühe Sims auf, aber nicht die Frist.", "Je eigen wijzigingen gaan een paar seconden later naar de server. Nieuwe managers komen er vanzelf bij zodra hun club is goedgekeurd. Een openstaande clubaanvraag houdt vroege sims tegen, maar niet de deadline."],
+  ["Automatic sims only happen while this league is open in your browser. The README explains how to start the sim server.", "Automatische Sims laufen nur, solange diese Liga in deinem Browser offen ist. Die README erklärt, wie du den Sim-Server startest.", "Automatische sims lopen alleen zolang deze league in je browser open is. De README legt uit hoe je de simserver start."],
+  ["Leagues can play their sims without an open browser.", "Ligen können ihre Sims ohne offenen Browser spielen.", "Leagues kunnen hun sims spelen zonder open browser."], ["Automatic sims only work while the commissioner has the league open.", "Automatische Sims laufen nur, solange der Commissioner die Liga offen hat.", "Automatische sims werken alleen zolang de commissioner de league open heeft."],
+  ["The sim is being played right now.", "Die Sim wird gerade gespielt.", "De sim wordt nu gespeeld."], ["The new results will be here in a minute.", "Die neuen Ergebnisse sind in einer Minute da.", "De nieuwe uitslagen zijn er over een minuut."],
+  ["Load new sim #{0}", "Neue Sim #{0} laden", "Nieuwe sim #{0} laden"], ["Load the newer version", "Neuere Version laden", "Nieuwere versie laden"], ["Sim #{0} was played by the server.", "Sim #{0} wurde vom Server gespielt.", "Sim #{0} is door de server gespeeld."],
+  ["The server has a newer version of this league. Load it to continue.", "Der Server hat eine neuere Version dieser Liga. Lade sie, um weiterzumachen.", "De server heeft een nieuwere versie van deze league. Laad die om verder te gaan."],
+  ["The league on the server is newer than the copy in this browser. Your last unsent changes were dropped.", "Die Liga auf dem Server ist neuer als die Kopie in diesem Browser. Deine letzten nicht gesendeten Änderungen wurden verworfen.", "De league op de server is nieuwer dan de kopie in deze browser. Je laatste niet-verzonden wijzigingen zijn vervallen."],
+  ["The server is playing this sim right now. Give it a minute.", "Der Server spielt diese Sim gerade. Einen Moment noch.", "De server speelt deze sim nu. Nog een minuutje."], ["Pick at least one sim day.", "Wähle mindestens einen Sim-Tag.", "Kies minstens één simdag."],
+  ["The sim is being played right now. Reload the league in a minute — new moves count for the next sim.", "Die Sim wird gerade gespielt. Lade die Liga in einer Minute neu – neue Züge zählen für die nächste Sim.", "De sim wordt nu gespeeld. Laad de league over een minuut opnieuw — nieuwe zetten tellen voor de volgende sim."],
+  ["Sending your changes…", "Deine Änderungen werden gesendet…", "Je wijzigingen worden verzonden…"], ["Adding the new GM…", "Der neue Manager wird hinzugefügt…", "De nieuwe manager wordt toegevoegd…"],
+  ["League office", "Ligabüro", "Leaguekantoor"], ["Your moves could not be used", "Deine Züge konnten nicht verwendet werden", "Je zetten konden niet worden gebruikt"]
 ]);
 
 /* ---- tactics: roles, set pieces, game plan, report ---- */
