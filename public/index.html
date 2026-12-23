@@ -5104,7 +5104,7 @@ const EVENTS = {
   storm(c) {
     const st = G.stadiums[c.stadiumId]; st.pitch = Math.max(20, st.pitch - rnd(6, 14));
     addNews({ type: "story", tag: "Club", nat: c.nat, clubs: [c.id], imp: 1, h: `Storm damages ${st.name}`, body: [`Heavy storms left the pitch at ${st.name} waterlogged and damaged. Groundstaff are working around the clock.`] });
-    if (c.human) inboxAdd(c.id, "Stadium", "Storm damage", `The pitch at ${st.name} was damaged by the storm (condition now ${st.pitch}/100). A pitch-relaying project in Stadium would fix it.`, "finance");
+    if (c.human) inboxAdd(c.id, "Stadium", "Storm damage", `The pitch at ${st.name} was damaged by the storm (condition now ${Math.round(st.pitch)}/100). A pitch-relaying project in Stadium would fix it.`, "finance");
   },
   homesick(c) { popAdd(c, -.5);
     const ps = firstTeam(c).filter(p => !localTo(p, c) && p.per.adapt < 45 && (p.con && p.con.signed >= G.cal.season - 1)); const p = pick(ps); if (!p) return;
@@ -7114,7 +7114,7 @@ function todoList(c, plain) {
   if (sexp.length && m >= 2 && m <= 6) add("low", `${plural(sexp.length, "staff contract")} ending 30 June.`, { r: "staff" }, "scon");
   // infrastructure
   const st = G.stadiums[c.stadiumId];
-  if (st && st.pitch < 55) add(st.pitch < 40 ? "high" : "mid", `Pitch condition ${st.pitch}/100 — bumpy pitches cause injuries. Hire a better groundskeeper or relay the pitch.`, { r: "stadium" }, "pitch");
+  if (st && st.pitch < 55) add(st.pitch < 40 ? "high" : "mid", `Pitch condition ${Math.round(st.pitch)}/100 — bumpy pitches cause injuries. Hire a better groundskeeper or relay the pitch.`, { r: "stadium" }, "pitch");
   const peers = divOf(c).clubIds.map(id => G.clubs[id]).filter(Boolean); const avgT = peers.reduce((t, x) => t + x.fac.train, 0) / Math.max(1, peers.length), avgY = peers.reduce((t, x) => t + x.fac.youth, 0) / Math.max(1, peers.length);
   if (c.fac.train < avgT - 1.5) add("low", `Training facilities (${c.fac.train}/10) are behind the league average (${avgT.toFixed(1)}).`, { r: "grounds" }, "fac");
   if (c.fac.youth < avgY - 1.5) add("low", `Youth facilities (${c.fac.youth}/10) are behind the league average (${avgY.toFixed(1)}).`, { r: "grounds" }, "facy");
