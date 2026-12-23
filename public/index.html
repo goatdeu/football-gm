@@ -153,6 +153,20 @@ table.t tr.zd td:first-child{box-shadow:inset 3px 0 var(--bad)}
 table.t tr.zp td:first-child{box-shadow:inset 3px 0 var(--info)}
 table.t.compact td{padding:5px 8px}
 
+/* ---------- club grounds ---------- */
+.gmap{background:linear-gradient(#e6edf0,#dfe7da)} .gmap svg{display:block;width:100%;height:auto}
+.gmap .bl{cursor:pointer;outline:none;transition:filter .15s} .gmap .bl:hover{filter:brightness(1.07) drop-shadow(0 2px 3px rgba(20,40,30,.35))} .gmap .bl:focus-visible{filter:drop-shadow(0 0 2px var(--accent)) drop-shadow(0 0 3px var(--accent))}
+.maplab{font:600 12.5px var(--font);fill:#22302a;stroke:#f4f5ee;stroke-width:3.5px;stroke-linejoin:round;paint-order:stroke}
+:root[data-theme="dark"] .gmap{background:var(--panel-2)} :root[data-theme="dark"] .gmap svg{filter:brightness(.78) saturate(.88)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .gmap{background:var(--panel-2)} :root:not([data-theme="light"]) .gmap svg{filter:brightness(.78) saturate(.88)}}
+.glink{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:14px 0} .glink:hover{border-color:var(--accent)}
+.bgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.bcard{border:1px solid var(--line);border-radius:var(--r);padding:13px 14px;display:flex;flex-direction:column;gap:6px;min-height:128px}
+.bcard .bn{font-weight:600;font-size:15px} .bcard .bfoot{margin-top:auto;padding-top:6px;min-height:36px}
+.pips{display:inline-flex;gap:3px;flex-shrink:0} .pips i{width:7px;height:7px;border-radius:50%;background:var(--line)} .pips i.on{background:var(--accent)}
+.stack2{display:grid;gap:8px} .lchoice{width:100%;padding:11px 14px} .lchoice .t{font-size:15px}
+@media (max-width:700px){.maplab{display:none}}
+@media (prefers-reduced-motion: reduce){.gmap .bl{transition:none}}
 /* chips & badges */
 .pos{display:inline-block;min-width:30px;text-align:center;font-family:var(--num);font-weight:600;font-size:13px;padding:1px 5px;border-radius:4px;letter-spacing:.02em}
 .pos.GK{color:var(--gk);background:color-mix(in srgb,var(--gk) 13%,transparent)}
@@ -3743,7 +3757,7 @@ function setBudgets(c, initial) {
   const wageBill = clubPlayers(c.id).reduce((s, p) => s + (p.con ? p.con.wage : 0), 0);
   if (initial) c.cash = niceRound(rev * rndf(.12, .5));
   c.budget.wage = niceRound(Math.max(wageBill * rndf(1.04, 1.18), rev * .55 / 52));
-  c.budget.transfer = niceRound(Math.max(0, c.cash * rndf(.3, .6) * ownerBudgetMult(c)));
+  c.budget.transfer = niceRound(Math.max(0, (c.cash - loanDebt(c)) * rndf(.3, .6) * ownerBudgetMult(c)));
   c.budget.youth = niceRound(rev * .03 * (0.6 + c.fac.youth / 10));
 }
 function setObjectives(c) {
@@ -4601,7 +4615,7 @@ const ORDER_TEXT = {
 function addOrder(c, o) {
   o.id = "od" + randomId(8); o.created = G.meta.simNo;
   // one order per target of the same kind
-  const same = x => x.t === o.t && ((o.pid && x.pid === o.pid) || (o.offerId && x.offerId === o.offerId) || (o.sid && x.sid === o.sid) || (o.t === "statement" || o.t === "backCoach"));
+  const same = x => x.t === o.t && ((o.pid && x.pid === o.pid) || (o.offerId && x.offerId === o.offerId) || (o.loanId && x.loanId === o.loanId) || o.t === "loan" || (o.sid && x.sid === o.sid) || (o.t === "statement" || o.t === "backCoach"));
   c.orders = c.orders.filter(x => !same(x));
   c.orders.push(o); return o;
 }
@@ -4609,7 +4623,7 @@ function removeOrder(c, id) { c.orders = c.orders.filter(o => o.id !== id); }
 
 function resolveAllOrders(report) {
   const clubs = shuffle(Object.values(G.clubs).filter(c => c.orders && c.orders.length));
-  const prio = { fireStaff: 0, release: 1, respond: 2, withdraw: 3, statement: 4, backCoach: 4, board: 5, sponsor: 5, project: 6, extend: 7, offerUpdate: 8, bid: 9, freeAgent: 10, loanIn: 11, loanOut: 12, hireStaff: 13 };
+  const prio = { fireStaff: 0, release: 1, respond: 2, withdraw: 3, statement: 4, backCoach: 4, board: 5, sponsor: 5, loan: 5, project: 6, repay: 6, extend: 7, offerUpdate: 8, bid: 9, freeAgent: 10, loanIn: 11, loanOut: 12, hireStaff: 13 };
   for (const c of clubs) {
     const orders = c.orders.slice().sort((a, b) => (prio[a.t] ?? 20) - (prio[b.t] ?? 20));
     c.orders = [];
@@ -4768,21 +4782,23 @@ const ORDER_HANDLERS = {
     inboxAdd(c.id, "Commercial", "Sponsor signed", `${G.sponsors[of.spId].name} is our new ${of.type} sponsor: ${fmtMoney(of.amount)} per season for ${plural(of.years, "season")}.`, "finance");
   },
   project(c, o) {
-    if (c.cash < o.cost * .25) { inboxAdd(c.id, "Finance", "Project postponed", `We need at least ${fmtMoney(o.cost * .25)} in the bank to start "${o.label}".`, "finance"); return; }
     if (c.projects.some(x => x.key === o.key)) return;
-    c.projects.push({ key: o.key, kind: o.kind, label: o.label, stand: o.stand, add: o.add, cost: o.cost, weeks: o.weeks, left: o.weeks, paid: 0 });
+    o = stadiumProjects(c).find(x => x.key === o.key); if (!o) return;   // price and size always come from the club itself
+    if (c.cash < o.cost * .25) { inboxAdd(c.id, "Finance", "Project postponed", `We need at least ${fmtMoney(o.cost * .25)} in the bank to start "${o.label}".`, "finance"); return; }
+    c.projects.push({ key: o.key, kind: o.kind, b: o.b, label: o.label, stand: o.stand, add: o.add, cost: o.cost, weeks: o.weeks, left: o.weeks, paid: 0 });
     inboxAdd(c.id, "Stadium", "Project started", `Work on "${o.label}" has begun. ${plural(o.weeks, "week")}, ${fmtMoney(o.cost)} paid in weekly instalments.`, "finance");
   },
   board(c, o) {
-    let granted = 0; const og = ownerGrant(c, o.amount, o.kind);
+    let granted = 0; const free = c.cash - loanDebt(c);   // borrowed money is not there to be spent on players
+     const og = ownerGrant(c, o.amount, o.kind);
     // nobody hands out more than the club can carry: wages up to +40% of the budget, transfers up to what the club and its owner can afford
     const rev = estRevenue(c), own = ownerOf(c); const rich = own.type === "investor" ? clamp(own.wealth / 100, .2, 1) : 0;
-    const cap = o.kind === "wage" ? niceRound(Math.max(c.budget.wage * (.25 + rich * .25), rev * .08 / 52)) : niceRound(Math.max(c.cash * .6, rev * (.25 + rich * .75)));
+    const cap = o.kind === "wage" ? niceRound(Math.max(c.budget.wage * (.25 + rich * .25), rev * .08 / 52)) : niceRound(Math.max(free * .6, rev * (.25 + rich * .75)));
     if (og !== null) granted = og;
-    else if (c.board >= 65 && c.cash > o.amount * (o.kind === "wage" ? 60 : 1.4)) granted = o.amount;
-    else if (c.board >= 45 && c.cash > o.amount * (o.kind === "wage" ? 30 : .8)) granted = niceRound(o.amount * .5);
+    else if (c.board >= 65 && free > o.amount * (o.kind === "wage" ? 60 : 1.4)) granted = o.amount;
+    else if (c.board >= 45 && free > o.amount * (o.kind === "wage" ? 30 : .8)) granted = niceRound(o.amount * .5);
     granted = Math.min(granted, cap);
-    if (granted && o.kind !== "wage" && granted > c.cash * .6 && own.type === "investor") { const inj = niceRound(granted - c.cash * .6); c.cash += inj; ledger(c, "inc", "owner", inj); }
+    if (granted && o.kind !== "wage" && granted > free * .6 && own.type === "investor") { const inj = niceRound(granted - Math.max(0, free) * .6); c.cash += inj; ledger(c, "inc", "owner", inj); }
     if (granted) { if (o.kind === "wage") c.budget.wage += granted; else c.budget.transfer += granted; c.board = clamp(c.board - 2, 0, 100); }
     else c.board = clamp(c.board - 1, 0, 100);
     inboxAdd(c.id, "Board", granted ? "Budget request approved" : "Budget request refused", granted ? `The board released an extra ${fmtMoney(granted)}${o.kind === "wage" ? " per week for wages" : " for transfers"}. Spend it wisely.` : `The board will not release more money at this time. Confidence: ${Math.round(c.board)}%. Cash: ${fmtMoney(c.cash)}.`, "board");
@@ -4846,7 +4862,7 @@ function generateSponsorOffers(c) {
     if (localType && (c.pop ?? 50) < 30) pool = pool.slice(0, 1);      // unpopular clubs attract few local backers
     if (localType && (c.pop ?? 50) > 70 && !small && type === "shirt") pool = pool.concat(locals);
     shuffle(pool);
-    const base = sponsorValue(type, c.rep, c.fans) * (0.85 + c.mood / 400) * (localType ? popF * 1.1 : popF);
+    const base = sponsorValue(type, c.rep, c.fans) * (0.85 + c.mood / 400) * (localType ? popF * 1.1 : popF) * officeF(bldLv(c, "office"));
     const d = divOf(c);
     const variants = [
       { years: 1, mult: 1.0, bonus: null },
@@ -7100,8 +7116,8 @@ function todoList(c, plain) {
   const st = G.stadiums[c.stadiumId];
   if (st && st.pitch < 55) add(st.pitch < 40 ? "high" : "mid", `Pitch condition ${st.pitch}/100 — bumpy pitches cause injuries. Hire a better groundskeeper or relay the pitch.`, { r: "stadium" }, "pitch");
   const peers = divOf(c).clubIds.map(id => G.clubs[id]).filter(Boolean); const avgT = peers.reduce((t, x) => t + x.fac.train, 0) / Math.max(1, peers.length), avgY = peers.reduce((t, x) => t + x.fac.youth, 0) / Math.max(1, peers.length);
-  if (c.fac.train < avgT - 1.5) add("low", `Training facilities (${c.fac.train}/10) are behind the league average (${avgT.toFixed(1)}).`, { r: "stadium" }, "fac");
-  if (c.fac.youth < avgY - 1.5) add("low", `Youth facilities (${c.fac.youth}/10) are behind the league average (${avgY.toFixed(1)}).`, { r: "stadium" }, "facy");
+  if (c.fac.train < avgT - 1.5) add("low", `Training facilities (${c.fac.train}/10) are behind the league average (${avgT.toFixed(1)}).`, { r: "grounds" }, "fac");
+  if (c.fac.youth < avgY - 1.5) add("low", `Youth facilities (${c.fac.youth}/10) are behind the league average (${avgY.toFixed(1)}).`, { r: "grounds" }, "facy");
   // money & business
   if (c.sponsorOffers.length) add(m === 8 && D.d(date) >= 20 ? "high" : "mid", "Sponsor offers are waiting — choose before 31 August.", { r: "sponsors" }, "spo");
   if (wageBill(c.id) > c.budget.wage) add("mid", `Over the wage budget by ${fmtWage(wageBill(c.id) - c.budget.wage)}.`, { r: "finances" }, "wage");
@@ -7965,7 +7981,7 @@ function injure(p, days, cause, c) {
   if (c && d >= 42 && p.ovr >= squadStrength(c.id) - 2) newsInjury(p, c);
 }
 function healTick(p, days, physQ, c) {
-  p.inj.days -= days * (1 + ((physQ || 35) - 50) / 250);
+  p.inj.days -= days * (1 + ((physQ || 35) - 50) / 250 + (c ? bldLv(c, "medical") * .025 : 0));
   if (p.inj.days <= 0) { p.inj = null; p.cond = Math.min(p.cond, 72); if (c && c.human) inboxAdd(c.id, "Medical", pname(p) + " is fit again", `${pname(p)} has recovered and is back in training.`, "medical", { kind: "player", id: p.id }); }
 }
 function progressProjects(c, days) {
@@ -7976,6 +7992,7 @@ function progressProjects(c, days) {
       if (pr.kind === "stand") { const s = st.stands[pr.stand]; s.seats += pr.add.seats || 0; s.standing += pr.add.standing || 0; s.vip += pr.add.vip || 0; }
       else if (pr.kind === "convert") { const s = st.stands[pr.stand]; const n = s.standing; s.standing = 0; s.seats += Math.round(n * .55); }
       else if (pr.kind === "roof") st.stands[pr.stand].roof = true;
+      else if (pr.kind === "build") { const B = groundsOf(c).b; if (BLD[pr.b]) B[pr.b] = Math.min(BLD[pr.b].max, (B[pr.b] || 0) + 1); }
       else if (pr.kind === "pitch") st.pitch = clamp(st.pitch + 25, 0, 99);
       else if (pr.kind === "train") c.fac.train = Math.min(10, c.fac.train + 1);
       else if (pr.kind === "youth") c.fac.youth = Math.min(10, c.fac.youth + 1);
@@ -7985,6 +8002,126 @@ function progressProjects(c, days) {
   }
   c.projects = c.projects.filter(x => !x.done);
 }
+
+/* =====================================================================
+   06t CLUB GROUNDS — buildings around the stadium, shop & snack prices,
+   bank loans. Levels live in c.grounds.b; every price is worked out from
+   the club here, never taken from an order, so team files can't set it.
+   ===================================================================== */
+const BLD = {   // grp: money | fans | team · base/g: cost of level 1 and growth per level · from: first year it exists
+  shop:    { label: "Fan shop", grp: "money", max: 5, base: .85e6, g: 1.25, weeks: 14, desc: "Shirts, scarves and mugs. Every level sells more to the same fans." },
+  food:    { label: "Snack bars", grp: "money", max: 5, base: .6e6, g: 1.25, weeks: 10, desc: "Sausages, pies and drinks. Earns money from everyone who comes to a home match." },
+  parking: { label: "Car park", grp: "money", max: 5, base: .8e6, g: 1.25, weeks: 10, desc: "Easier to get here, so more fans come. They pay for parking too." },
+  office:  { label: "Club offices", grp: "money", max: 5, base: .75e6, g: 1.25, weeks: 16, desc: "Room for a proper marketing team. New sponsor offers get better." },
+  museum:  { label: "Club museum", grp: "money", max: 3, base: 1.1e6, g: 1.3, weeks: 24, desc: "Visitors all year round. The more trophies in the cabinet, the more they come." },
+  hotel:   { label: "Hotel & conference centre", grp: "money", max: 3, base: 2.1e6, g: 1.3, weeks: 40, from: 1975, desc: "Steady income that doesn't depend on results. Slow to pay back, but safe." },
+  fans:    { label: "Fan house", grp: "fans", max: 3, base: .6e6, g: 1.3, weeks: 12, desc: "A home for the supporters' clubs. Keeps the mood up, even in bad spells." },
+  lights:  { label: "Floodlights", grp: "fans", max: 1, base: 1.5e6, g: 1, weeks: 8, desc: "Without them, midweek matches kick off in the afternoon and a fifth of the crowd stays at work." },
+  heat:    { label: "Undersoil heating", grp: "team", max: 1, base: 1.4e6, g: 1, weeks: 8, from: 1965, desc: "Keeps the pitch in shape from December to February. A frozen, bumpy pitch causes injuries." },
+  medical: { label: "Medical centre", grp: "team", max: 5, base: 1.2e6, g: 1.25, weeks: 16, desc: "Injured players come back sooner." }
+};
+const bldOpen = k => !BLD[k].from || G.cal.season >= BLD[k].from;
+/* starting levels come from the club's size and a fixed noise, so every copy of a league file agrees on them */
+function groundsOf(c) {
+  if (!c.grounds) c.grounds = {};
+  const g = c.grounds;
+  if (!g.b) {
+    g.b = {};
+    for (const k in BLD) {
+      const n = hnoise(c.id + "bld" + k), r = c.rep || 30;
+      g.b[k] = !bldOpen(k) ? 0 : k === "lights" ? (r + n * 8 > 34 ? 1 : 0) : k === "heat" ? (r + n * 8 > 62 ? 1 : 0) : k === "hotel" ? (r + n * 20 > 85 ? 1 : 0) : BLD[k].max === 3 ? clamp(Math.round(r / 45 - .5 + n * .7), 0, 2) : clamp(Math.round(r / 28 - .2 + n * .7), 0, 4);
+    }
+  }
+  if (!g.sell) g.sell = { merch: 2, food: 2, kit: 0 };
+  if (!g.loans) g.loans = [];
+  return g;
+}
+const bldLv = (c, k) => groundsOf(c).b[k] || 0;
+const bldSize = c => Math.pow(clamp(c.fans / 30000, .04, 3.5), .8);   // a bigger club needs a bigger building
+function bldCost(c, k, lv) { const b = BLD[k]; return niceRound(b.base * Math.pow(b.g, lv) * bldSize(c) * Math.pow(MX(), .8)); }
+function bldUpkeep(c, k, lv) { let s = 0; for (let i = 0; i < lv; i++) s += bldCost(c, k, i) * .03; return s; }   // per season
+const groundsUpkeep = c => Object.keys(BLD).reduce((s, k) => s + bldUpkeep(c, k, bldLv(c, k)), 0);
+
+/* ---------- what the buildings do ---------- */
+const SELL_F = { merch: { 1: .92, 2: 1, 3: 1.1 }, food: { 1: .85, 2: 1, 3: 1.15 } };
+const SELL_MOOD = { merch: { 1: 2.5, 2: 0, 3: -3 }, food: { 1: 1.5, 2: 0, 3: -2 } };
+const shopF = lv => .55 + .15 * lv;
+function starPull(c) { const ps = clubPlayers(c.id, "first"); const best = ps.reduce((m, p) => Math.max(m, p.ovr), 0); return ps.length ? clamp(1 + (best - squadStrength(c.id)) * .012, 1, 1.15) : 1; }
+function merchWeek(c, lv) {
+  const s = groundsOf(c).sell;
+  return c.fans * (.5 + c.rep / 100) * .9 * (.7 + c.mood / 170) * TX() * shopF(lv ?? bldLv(c, "shop")) * SELL_F.merch[s.merch] * (s.kit ? 1.1 : 1) * starPull(c);
+}
+const FOOD_HEAD = [.3, .9, 1.4, 1.9, 2.35, 2.75];
+const foodHead = (c, lv) => FOOD_HEAD[lv ?? bldLv(c, "food")] * TX() * SELL_F.food[groundsOf(c).sell.food];
+const parkHead = (c, lv) => .25 * (lv ?? bldLv(c, "parking")) * TX();
+const parkPull = lv => 1 + .015 * (lv - 2);
+const officeF = lv => 1 + .04 * (lv - 2);
+const museumYear = (c, lv) => lv * TX() * (c.fans * 5 + Math.min(40, (c.trophies || []).length) * 200 * c.rep);
+const hotelYear = (c, lv) => lv * TX() * c.rep * c.rep * 90;
+const groundsMood = c => { const s = groundsOf(c).sell; return bldLv(c, "fans") * 1.5 + SELL_MOOD.merch[s.merch] + SELL_MOOD.food[s.food] - (s.kit ? 2 : 0); };
+function crowdF(c, f) { return parkPull(bldLv(c, "parking")) * (isMidweek(f.date) && !bldLv(c, "lights") ? .8 : 1); }
+/* a typical home season, for the estimates shown to the player */
+function homeVisitors(c) {
+  const h = (c.attHist || []).filter(a => a.comp !== "F"); const cap = capacityOf(G.stadiums[c.stadiumId]);
+  const avg = h.length >= 3 ? h.reduce((s, a) => s + a.att, 0) / h.length : Math.min(cap, c.fans * .75);
+  return avg * Math.max(8, divOf(c).clubIds.length - 1);
+}
+/* yearly income of one building at a level, before upkeep (0 for buildings that don't earn) */
+function bldIncome(c, k, lv) {
+  if (k === "shop") return merchWeek(c, lv) * 52;
+  if (k === "food") return homeVisitors(c) * foodHead(c, lv);
+  if (k === "parking") {
+    const st = G.stadiums[c.stadiumId], h = (c.attHist || []).filter(a => a.comp !== "F"); const full = h.length >= 3 ? h.reduce((s, a) => s + a.att / Math.max(1, a.cap), 0) / h.length : .8;
+    return homeVisitors(c) * (parkHead(c, lv) + (st && full < .95 ? c.ticket.seated * .75 * (parkPull(lv) - 1) : 0));
+  }
+  if (k === "office") return clubSponsors(c.id).filter(x => x.until >= G.cal.season).reduce((s, x) => s + x.amount, 0) * officeF(lv) / officeF(bldLv(c, "office"));
+  if (k === "museum") return museumYear(c, lv);
+  if (k === "hotel") return hotelYear(c, lv);
+  return 0;
+}
+function groundsMatchday(c, att) {   // competitive home match
+  const food = att * foodHead(c), park = att * parkHead(c);
+  c.cash += food + park; ledger(c, "inc", "catering", food); ledger(c, "inc", "parking", park);
+}
+function groundsWeekly(c) {
+  const g = groundsOf(c); const mu = museumYear(c, g.b.museum) / 52, ho = hotelYear(c, g.b.hotel) / 52, up = groundsUpkeep(c) / 52;
+  c.cash += mu + ho - up; if (mu) ledger(c, "inc", "museum", mu); if (ho) ledger(c, "inc", "hotel", ho); ledger(c, "exp", "grounds", up);
+  for (const l of g.loans) { c.cash -= l.weekly; ledger(c, "exp", "loans", l.weekly); l.left--; }
+  const done = g.loans.filter(l => l.left <= 0);
+  if (done.length) { g.loans = g.loans.filter(l => l.left > 0); if (c.human) inboxAdd(c.id, "Bank", "Loan paid off", "The last instalment has been paid. We no longer owe the bank anything on this loan.", "finance"); }
+}
+/* all building projects of the grounds that can be started now */
+function groundsProjects(c) {
+  return Object.keys(BLD).filter(k => bldOpen(k) && bldLv(c, k) < BLD[k].max).map(k => {
+    const lv = bldLv(c, k); return { key: "b_" + k, kind: "build", b: k, label: BLD[k].label + (BLD[k].max > 1 ? " — level " + (lv + 1) : ""), cost: bldCost(c, k, lv), weeks: BLD[k].weeks + lv * 2 };
+  });
+}
+
+/* ---------- bank loans ---------- */
+const LOANS = { short: { label: "Short loan", years: 2, rate: 5 }, medium: { label: "Medium loan", years: 4, rate: 6.5 }, long: { label: "Long loan", years: 8, rate: 8 } };
+const loanLeft = l => l.amt * l.left / l.weeks;                       // principal still owed
+const loanDebt = c => groundsOf(c).loans.reduce((s, l) => s + loanLeft(l), 0);
+function loanLimit(c) { return Math.max(0, niceRound(estRevenue(c) * .4 * clamp(.5 + c.board / 120, .5, 1.2) - loanDebt(c))); }
+const loanRate = (c, k) => round1(LOANS[k].rate + (c.cash < 0 ? 2 : 0) + loanDebt(c) / Math.max(1, estRevenue(c)) * 6);
+const loanWeekly = (amt, years, rate) => amt * (1 + rate / 100 * years * .55) / (years * 52);
+const loanPayoff = l => Math.round(loanLeft(l) * 1.02);
+Object.assign(ORDER_HANDLERS, {
+  loan(c, o) {
+    const p = LOANS[o.plan]; if (!p) return; const amt = Math.round(Math.min(+o.amount || 0, loanLimit(c)));
+    if (amt < 1000) { inboxAdd(c.id, "Bank", "Loan refused", "The bank will not lend us any more money at the moment.", "finance"); return; }
+    const rate = loanRate(c, o.plan), weekly = Math.round(loanWeekly(amt, p.years, rate));
+    groundsOf(c).loans.push({ id: nid("ln"), plan: o.plan, amt, rate, weeks: p.years * 52, left: p.years * 52, weekly });
+    c.cash += amt; ledger(c, "inc", "loans", amt);
+    inboxAdd(c.id, "Bank", "Loan paid out", `The bank has transferred ${fmtMoney(amt)}. We pay back ${fmtMoney(weekly)} a week for ${p.years} years.`, "finance");
+  },
+  repay(c, o) {
+    const g = groundsOf(c), l = g.loans.find(x => x.id === o.loanId); if (!l) return; const v = loanPayoff(l);
+    if (c.cash < v) { inboxAdd(c.id, "Bank", "Early repayment not possible", `Paying off the loan costs ${fmtMoney(v)}, more than we have in the bank.`, "finance"); return; }
+    c.cash -= v; ledger(c, "exp", "loans", v); g.loans = g.loans.filter(x => x !== l);
+    inboxAdd(c.id, "Bank", "Loan paid off", `We paid ${fmtMoney(v)} and are free of this loan.`, "finance");
+  }
+});
+Object.assign(ORDER_TEXT, { loan: o => `Take a bank loan: ${fmtMoney(+o.amount || 0)}`, repay: () => "Pay off a bank loan early" });
 
 /* ============ MATCHES ============ */
 function playFixtures(date, report) {
@@ -8029,7 +8166,7 @@ function attendance(H, A, f) {
   if (A.city === H.city) interest += .18; else if (A.group === H.group && A.nat === H.nat) interest += .05;
   if (f.comp === "C") interest += (f.rname === "Final" ? .5 : f.rname && f.rname.includes("Semi") ? .3 : f.rname && f.rname.includes("Quarter") ? .2 : .02) + (A.rep > H.rep + 10 ? .15 : 0);
   interest = clamp(interest, .15, 1.6);
-  const demand = H.fans * interest * 1.25;
+  const demand = H.fans * interest * 1.25 * crowdF(H, f);
   const pf = (d, a) => Math.pow(d / Math.max(1, a), .7);
   const hasStand = standCap > 0;
   const standing = Math.min(standCap, Math.round(demand * (hasStand ? .35 : 0) * pf(def.standing, t.standing)));
@@ -8069,7 +8206,7 @@ function applyMatch(f, res, hs, as, att) {
       milestoneCheck(p, c, x);
     }
     if (competitive) { c.form.push(outcome); if (c.form.length > 12) c.form.shift(); if (c.human) try { careerMatch(c, opp, outcome, f); pressMaybe(c, "post", f, res); } catch (e) { console.warn("career", e); } else coachRecord(c, outcome); }
-    if (isHome && competitive) { const ops = Math.round(att.revenue * .25 + att.total * .6 * TX()); c.cash += att.revenue - ops; ledger(c, "inc", "tickets", att.revenue); ledger(c, "exp", "matchday", ops); (c.attHist = c.attHist || []).push({ d: f.date, att: att.total, cap: att.cap, rev: Math.round(att.revenue), opp: opp.id, comp: f.comp }); if (c.attHist.length > 40) c.attHist.shift(); }
+    if (isHome && competitive) { const ops = Math.round(att.revenue * .25 + att.total * .6 * TX()); c.cash += att.revenue - ops; ledger(c, "inc", "tickets", att.revenue); ledger(c, "exp", "matchday", ops); groundsMatchday(c, att.total); (c.attHist = c.attHist || []).push({ d: f.date, att: att.total, cap: att.cap, rev: Math.round(att.revenue), opp: opp.id, comp: f.comp }); if (c.attHist.length > 40) c.attHist.shift(); }
     if (isHome && !competitive && att.revenue) { c.cash += att.revenue; ledger(c, "inc", "friendlies", att.revenue); }
     if (!isHome) { const tc = Math.round((2000 + c.rep * 250) * TX()); c.cash -= tc; ledger(c, "exp", "travel", tc); }
     if (f.comp === "C" && res.winner === c.id) { const prize = Math.round(tvFor(divOf(c).rep) * .012 * f.round); c.cash += prize; ledger(c, "inc", "prize", prize); }
@@ -8123,13 +8260,14 @@ function autoVolunteers(c) {
 function pitchCare(c) {
   const st = G.stadiums[c.stadiumId]; if (!st) return; const gk = clubStaff(c.id, "Groundskeeper")[0];
   const target = 45 + (gk ? staffRating(gk) * .5 : 5) + (st.stands.some(s => s.roof) ? 3 : 0);
-  st.pitch = clamp(st.pitch + (target - st.pitch) * .04, 10, 99);
+  const frost = [12, 1, 2].includes(D.m(G.cal.date)) && !bldLv(c, "heat");
+  st.pitch = clamp(st.pitch + (target - (frost ? 35 : 0) - st.pitch) * (frost ? .07 : .04), 10, 99);
 }
 function financesWeekly(c, date, inSeason) {
   const d = divOf(c); const st = G.stadiums[c.stadiumId];
   const spon = clubSponsors(c.id).filter(x => x.start <= G.cal.season && x.until >= G.cal.season).reduce((s, x) => s + x.amount, 0) / 52;
   const tv = inSeason ? tvFor(d.rep) * .5 / 43 : 0;
-  const tx = TX(); const merch = c.fans * (.5 + c.rep / 100) * .9 * (.7 + c.mood / 170) * tx;
+  const tx = TX(); const merch = merchWeek(c);
   const members = c.fans * 4 / 52 * tx;
   const wages = wageBill(c.id), staff = staffBill(c.id);
   const upkeep = ((st ? capacityOf(st) : 5000) * 1.1 + (c.fac.train + c.fac.youth) * 900) * tx;
@@ -8137,6 +8275,7 @@ function financesWeekly(c, date, inSeason) {
   c.cash += spon + tv + merch + members - wages - staff - upkeep - youth;
   ledger(c, "inc", "sponsors", spon); ledger(c, "inc", "tv", tv); ledger(c, "inc", "merchandise", merch); ledger(c, "inc", "members", members);
   ledger(c, "exp", "wages", wages); ledger(c, "exp", "staff", staff); ledger(c, "exp", "stadium", upkeep); ledger(c, "exp", "youth", youth);
+  groundsWeekly(c);
   if (c.parent && c.cash < 0 && G.clubs[c.parent]) { const par = G.clubs[c.parent]; const amt = Math.round(-c.cash + (c.budget.wage || 0) * .5); par.cash -= amt; ledger(par, "exp", "women", amt); c.cash += amt; ledger(c, "inc", "support", amt); }
   c.fin.weeks.push({ d: date, cash: Math.round(c.cash) }); if (c.fin.weeks.length > 104) c.fin.weeks.shift();
 }
@@ -8149,7 +8288,7 @@ function boardFansMedia(c, date) {
   if (row && row.p >= 3 && G.cal.phase !== "postseason") {
     const diff = tgt - row.pos;
     c.board = clamp(c.board + clamp(diff * .3, -2.2, 1.6), 0, 100);
-    const ft = 55 + clamp(diff * 2.5, -25, 20) + (ppg - 1.35) * 14 - Math.max(0, (c.ticket.seated / ticketDefaults(c.rep).seated - 1) * 25) + (c.human && c.coachRel < 25 ? -3 : 0);
+    const ft = 55 + clamp(diff * 2.5, -25, 20) + (ppg - 1.35) * 14 - Math.max(0, (c.ticket.seated / ticketDefaults(c.rep).seated - 1) * 25) + (c.human && c.coachRel < 25 ? -3 : 0) + groundsMood(c);
     c.mood = clamp(c.mood + (ft - c.mood) * .18, 0, 100);
   }
   if (wageBill(c.id) > c.budget.wage * 1.08 && !mgrOnly(c)) { c.board = clamp(c.board - .8, 0, 100); if (c.human && chance(.25)) inboxAdd(c.id, "Board", "Wage budget exceeded", `Weekly wages (${fmtWage(wageBill(c.id))}) are above the budget of ${fmtWage(c.budget.wage)}. The board expects this to be fixed.`, "board"); }
@@ -8286,11 +8425,13 @@ function applyEra(S, announce) {
 }
 /* AI boards reinvest surplus cash in facilities and the stadium instead of hoarding it */
 function aiInvest(c) {
-  const rev = estRevenue(c); const excess = c.cash - rev * .7; if (excess <= 0) return;
-  let budget = excess * .5; const PX = Math.pow(MX(), .8); const st = G.stadiums[c.stadiumId];
+  const rev = estRevenue(c); const excess = c.cash - loanDebt(c) - rev * .4; if (excess <= 0) return;
+  let budget = excess * .6; const PX = Math.pow(MX(), .8); const st = G.stadiums[c.stadiumId];
   const spend = (v, label) => { c.cash -= v; budget -= v; ledger(c, "exp", "projects", v); return label; };
   const done = [];
-  for (let i = 0; i < 4 && budget > 0; i++) {
+  for (let i = 0; i < 10 && budget > 0; i++) {
+    const gp = groundsProjects(c).filter(p => p.cost <= budget && !c.projects.some(x => x.key === p.key));
+    if (gp.length && chance(.55)) { const p = wpickArr(gp, x => BLD[x.b].grp === "money" ? 2 : 1); spend(p.cost); groundsOf(c).b[p.b]++; done.push(BLD[p.b].label.toLowerCase()); continue; }
     const tc = niceRound(400000 * Math.pow(1.45, c.fac.train) * PX), yc = niceRound(300000 * Math.pow(1.45, c.fac.youth) * PX);
     if (c.fac.train < 10 && tc <= budget && c.fac.train <= c.fac.youth) { done.push(spend(tc, "training ground")); c.fac.train++; continue; }
     if (c.fac.youth < 10 && yc <= budget) { done.push(spend(yc, "academy")); c.fac.youth++; continue; }
@@ -8780,7 +8921,7 @@ window.addEventListener("hashchange", () => { parseHash(); render(); window.scro
 const NAV = [
   { g: "Club", club: true, items: [["office", "Office"], ["inbox", "Inbox"], ["squad", "Squad"], ["tactics", "Tactics & coach"], ["training", "Training"], ["fixtures", "Fixtures"]] },
   { g: "Front office", club: true, items: [["transfers", "Transfers"], ["contracts", "Contracts"], ["staff", "Staff"], ["youth", "Youth academy"]] },
-  { g: "Business", club: true, items: [["finances", "Finances"], ["stadium", "Stadium"], ["sponsors", "Sponsors"], ["identity", "Club identity"]] },
+  { g: "Business", club: true, items: [["finances", "Finances"], ["grounds", "Club grounds"], ["stadium", "Stadium"], ["sponsors", "Sponsors"], ["identity", "Club identity"]] },
   { g: "You", me: true, items: [["career", "Career"], ["national", "National team"], ["hof", "Hall of fame"]] },
   { g: "League", items: [["news", "Newspaper"], ["standings", "Standings"], ["pyramid", "Amateur pyramid"], ["results", "Results"], ["clubs", "Clubs"], ["managers", "Managers"], ["players", "Players"], ["refs", "Referees"], ["intl", "International"], ["history", "History"]] },
   { g: "Commissioner", comm: true, items: [["sim", "Sim center"], ["gms", "General managers"], ["editor", "Editors"]] },
@@ -9442,7 +9583,7 @@ VIEWS.orders = () => {
     <section class="panel"><div class="panel-h"><h2>Pending orders</h2><span class="muted small">${c.orders.length}</span></div>
       ${c.orders.length ? `<div class="list">${c.orders.map(o => `<div class="li"><span>${esc(ORDER_TEXT[o.t] ? ORDER_TEXT[o.t](o) : o.t)}</span>${acts ? `<button class="btn sm ghost" data-a="rmOrder" data-id="${o.id}">Remove</button>` : ""}</div>`).join("")}</div>` : '<div class="empty">No orders. Bids, contract offers, staff hires, loans and releases appear here until the next sim.</div>'}
       <hr class="sep"><h3 style="margin-bottom:6px">What travels with your team file</h3>
-      <p class="small ink2">Besides these orders: who decides lineup/tactics/training, your formation, sliders and XI, training plan, coach guidelines, ticket prices, youth budget, squad assignments, transfer-list flags and youth decisions.</p>
+      <p class="small ink2">Besides these orders: who decides lineup/tactics/training, your formation, sliders and XI, training plan, coach guidelines, ticket, shop and snack prices, youth budget, squad assignments, transfer-list flags and youth decisions.</p>
     </section>
     <section class="panel"><div class="panel-h"><h3>Front office</h3></div>
       <label class="f">Press statement<span class="h">Published in the league newspaper at the next sim.</span><textarea id="stmt" maxlength="700" placeholder="Say something to the league…" ${acts ? "" : "disabled"}>${esc((c.orders.find(o => o.t === "statement") || {}).text || "")}</textarea></label>
@@ -9885,15 +10026,15 @@ function barChart(items, opt = {}) {
 }
 
 /* ---------- Finances ---------- */
-const INC_LABEL = { tickets: "Ticket sales", tv: "TV money", sponsors: "Sponsors", merchandise: "Merchandise", members: "Membership", prize: "Prize money", transfers: "Player sales", friendlies: "Friendlies", other: "Other", support: "Support from parent club", owner: "Owner investment", tour: "Pre-season tour", training: "Training compensation", fines: "Player fines" };
-const EXP_LABEL = { community: "Community work", women: "Women's section", matchday: "Match-day operations", projects: "Investments", wages: "Player wages", staff: "Staff wages", stadium: "Stadium upkeep", youth: "Youth academy", transfers: "Transfer fees", agents: "Agent fees", bonuses: "Bonuses", compensation: "Compensation", construction: "Construction", travel: "Travel", camp: "Training camp", training: "Training compensation & solidarity" };
+const INC_LABEL = { tickets: "Ticket sales", tv: "TV money", sponsors: "Sponsors", merchandise: "Merchandise", members: "Membership", prize: "Prize money", transfers: "Player sales", friendlies: "Friendlies", other: "Other", support: "Support from parent club", owner: "Owner investment", tour: "Pre-season tour", training: "Training compensation", fines: "Player fines", catering: "Snack bars", parking: "Car park", museum: "Club museum", hotel: "Hotel & conference centre", loans: "Bank loans" };
+const EXP_LABEL = { community: "Community work", women: "Women's section", matchday: "Match-day operations", projects: "Investments", wages: "Player wages", staff: "Staff wages", stadium: "Stadium upkeep", youth: "Youth academy", transfers: "Transfer fees", agents: "Agent fees", bonuses: "Bonuses", compensation: "Compensation", construction: "Construction", travel: "Travel", camp: "Training camp", training: "Training compensation & solidarity", grounds: "Upkeep of the grounds", loans: "Loan repayments" };
 VIEWS.finances = () => {
   const c = viewerClub(); const inc = c.fin.inc, exp = c.fin.exp;
   const ti = Object.values(inc).reduce((a, b) => a + b, 0), te = Object.values(exp).reduce((a, b) => a + b, 0);
   const wb = wageBill(c.id), sb = staffBill(c.id);
   const spon = clubSponsors(c.id).filter(x => x.until >= G.cal.season).reduce((s, x) => s + x.amount, 0);
-  const projInc = spon + tvFor(divOf(c).rep) + c.fans * (.5 + c.rep / 100) * .9 * 52 + (c.attHist && c.attHist.length ? c.attHist.slice(-5).reduce((s, a) => s + a.rev, 0) / Math.min(5, c.attHist.length) * 19 : 0);
-  const projExp = (wb + sb) * 52 + c.budget.youth + capacityOf(G.stadiums[c.stadiumId]) * 1.1 * 52;
+  const projInc = spon + tvFor(divOf(c).rep) + ["shop", "food", "museum", "hotel"].reduce((s, k) => s + bldIncome(c, k, bldLv(c, k)), 0) + homeVisitors(c) * parkHead(c) + (c.attHist && c.attHist.length ? c.attHist.slice(-5).reduce((s, a) => s + a.rev, 0) / Math.min(5, c.attHist.length) * 19 : 0);
+  const projExp = (wb + sb) * 52 + c.budget.youth + capacityOf(G.stadiums[c.stadiumId]) * 1.1 * TX() * 52 + groundsUpkeep(c) + groundsOf(c).loans.reduce((s, l) => s + l.weekly * Math.min(52, l.left), 0);
   const rows = (obj, labels) => Object.entries(obj).filter(([, v]) => v).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<div class="li small"><span>${labels[k] || k}</span><span class="num">${fmtMoney(v)}</span></div>`).join("") || '<div class="empty">Nothing yet this season.</div>';
   const last = c.fin.last;
   const pts = c.fin.weeks.map(w => ({ x: D.fmtShort(w.d), y: w.cash }));
@@ -9911,6 +10052,7 @@ VIEWS.finances = () => {
     <section class="panel"><div class="panel-h"><h3>Spending</h3><span class="num">${fmtMoney(te)}</span></div><div class="list">${rows(exp, EXP_LABEL)}</div></section>
   </div>
   ${payPanel(c)}
+  ${loanPanel(c)}
   <div class="cols c2" style="margin-top:14px">
     <section class="panel"><div class="panel-h"><h3>Budgets</h3></div>
       <div class="stack">
@@ -9928,8 +10070,8 @@ VIEWS.stadium = () => {
   const cap = capacityOf(st); const def = ticketDefaults(c.rep);
   const att = (c.attHist || []).filter(a => a.comp !== "F").slice(-19);
   const avg = att.length ? Math.round(att.reduce((s, a) => s + a.att, 0) / att.length) : 0;
-  const projects = stadiumProjects(c);
-  return `<div class="page-h"><div><h1>${esc(st.name)}</h1><div class="sub">Capacity ${cap.toLocaleString("en-GB")} · built ${st.built} · pitch condition ${st.pitch}/100</div></div></div>
+  const projects = stadiumProjects(c).filter(p => !["build", "train", "youth"].includes(p.kind));
+  return `<div class="page-h"><div><h1>${esc(st.name)}</h1><div class="sub">Capacity ${cap.toLocaleString("en-GB")} · built ${st.built} · pitch condition ${Math.round(st.pitch)}/100</div></div></div>
   <div class="cols c2">
     <section class="panel"><div class="panel-h"><h3>Stands</h3></div>${table("stands", [{ k: "n", t: "Stand", f: s => esc(s.name) }, { k: "se", t: "Seats", cls: "num", f: s => s.seats.toLocaleString("en-GB") }, { k: "sd", t: "Standing", cls: "num", f: s => s.standing.toLocaleString("en-GB") }, { k: "v", t: "VIP boxes", cls: "num", f: s => s.vip || 0 }, { k: "r", t: "Roof", f: s => s.roof ? "Yes" : '<span class="muted">No</span>' }], st.stands, { compact: true })}
       <h3 style="margin:16px 0 6px">Ticket prices</h3>
@@ -9938,7 +10080,7 @@ VIEWS.stadium = () => {
     <section class="panel"><div class="panel-h"><h3>Attendance</h3><span class="small muted">Average ${avg.toLocaleString("en-GB")} (${cap ? Math.round(avg / cap * 100) : 0}%)</span></div>${barChart(att.map(a => ({ x: D.fmtShort(a.d), y: a.att, cap: a.cap })), { fmt: v => Math.round(v).toLocaleString("en-GB"), label: "Home attendance" })}
       <dl class="kv" style="margin-top:12px"><dt>Fan base</dt><dd>${c.fans.toLocaleString("en-GB")}</dd><dt>Fan mood</dt><dd>${Math.round(c.mood)}/100</dd><dt>Gate receipts this season</dt><dd>${fmtMoney(c.fin.inc.tickets || 0)}</dd></dl></section>
   </div>
-  <section class="panel" style="margin-top:14px"><div class="panel-h"><h3>Facilities</h3></div><div class="cols c2"><div>${gauge("Training ground", c.fac.train * 10)}<div class="tiny muted" style="margin-top:4px">Level ${c.fac.train}/10 — speeds up first-team development.</div></div><div>${gauge("Youth academy", c.fac.youth * 10)}<div class="tiny muted" style="margin-top:4px">Level ${c.fac.youth}/10 — better youth intakes and faster growth.</div></div></div></section>
+  <a class="panel glink" href="#/grounds"><span><b>Club grounds</b><br><span class="small muted">Fan shop, snack bars, floodlights, training ground, academy and more</span></span><span class="btn sm">Open</span></a>
   <section class="panel"><div class="panel-h"><h3>Building projects</h3><span class="small muted">Paid in weekly instalments</span></div>
     ${c.projects.length ? `<div class="list" style="margin-bottom:12px">${c.projects.map(p => `<div class="li"><span><b>${esc(p.label)}</b> <span class="muted small">${Math.max(0, Math.ceil(p.left))} weeks to go</span></span><span style="min-width:160px">${meter(p.weeks - p.left, p.weeks)}</span></div>`).join("")}</div>` : ""}
     ${table("proj", [{ k: "l", t: "Project", f: p => esc(p.label) }, { k: "c", t: "Cost", cls: "num", f: p => fmtMoney(p.cost) }, { k: "w", t: "Duration", cls: "num", f: p => plural(p.weeks, "week") }, { k: "x", t: "", f: p => acts ? (c.projects.some(x => x.key === p.key) ? '<span class="badge acc">Under way</span>' : c.orders.some(o => o.key === p.key) ? '<span class="badge info">Queued</span>' : `<button class="btn sm" data-a="startProject" data-k="${p.key}">Start</button>`) : "" }], projects, { compact: true })}</section>`;
@@ -9958,13 +10100,196 @@ function stadiumProjects(c) {
   if (st.pitch < 85) out.push({ key: "pitch", kind: "pitch", label: "Relay the pitch with hybrid grass", cost: niceRound(PX * (600000 + c.rep * 12000)), weeks: 6 });
   if (c.fac.train < 10) out.push({ key: "train", kind: "train", label: `Upgrade the training ground to level ${c.fac.train + 1}`, cost: niceRound(PX * (niceRound(400000 * Math.pow(1.45, c.fac.train)))), weeks: 20 + c.fac.train * 2 });
   if (c.fac.youth < 10) out.push({ key: "youth", kind: "youth", label: `Upgrade the academy to level ${c.fac.youth + 1}`, cost: niceRound(PX * (niceRound(300000 * Math.pow(1.45, c.fac.youth)))), weeks: 20 + c.fac.youth * 2 });
-  return out;
+  return out.concat(groundsProjects(c));
 }
 A.startProject = d => {
   const c = viewerClub(); const all = stadiumProjects(c);
   const p = all.find(x => x.key === d.k); if (!p) return;
   confirmBox("Start this project?", `${esc(p.label)} — ${fmtMoney(p.cost)} over ${plural(p.weeks, "week")}. It starts at the next sim if a quarter of the cost is in the bank.`, "Queue project", () => { addOrder(c, { t: "project", ...p }); touch(); toast("Project queued"); rerender(); });
 };
+
+/* ---------- Club grounds ---------- */
+const BGRP = { money: "Earn money", fans: "Fans & match day", team: "Team & pitch" };
+/* one shape for every building on the map, training ground and academy included */
+function bldInfo(c, k) {
+  const pr = c.projects.find(x => x.key === (BLD[k] ? "b_" + k : k)); const od = c.orders.find(o => o.t === "project" && o.key === (BLD[k] ? "b_" + k : k));
+  if (BLD[k]) { const lv = bldLv(c, k); return { k, ...BLD[k], lv, pr, od, open: bldOpen(k), next: lv < BLD[k].max && bldOpen(k) ? { cost: bldCost(c, k, lv), weeks: BLD[k].weeks + lv * 2 } : null }; }
+  const lv = c.fac[k], p = stadiumProjects(c).find(x => x.key === k);
+  return { k, label: k === "train" ? "Training ground" : "Youth academy", grp: "team", max: 10, lv, pr, od, open: true, next: p || null, desc: k === "train" ? "Better pitches and gym. The first team develops faster." : "Better talents in the yearly youth intake, and they grow faster." };
+}
+function bldEffect(k, lv) {
+  switch (k) {
+    case "shop": return `Merchandise at ${Math.round(shopF(lv) * 100)}% of an average shop`;
+    case "food": return lv ? `Earns ${CUR()}${round1(FOOD_HEAD[lv] * TX())} per visitor` : "Only a few stalls outside the gates";
+    case "parking": { const v = Math.round((parkPull(lv) - 1) * 1000) / 10; return `Attendance ${v >= 0 ? "+" : "−"}${Math.abs(v)}%`; }
+    case "office": { const v = Math.round((officeF(lv) - 1) * 100); return `New sponsor offers ${v >= 0 ? "+" : "−"}${Math.abs(v)}%`; }
+    case "museum": case "hotel": return lv ? "Open for visitors all year" : "Not built yet";
+    case "fans": return lv ? `Fan mood target +${lv * 1.5}` : "Not built yet";
+    case "lights": return lv ? "Evening kick-offs possible" : "Midweek crowds 20% smaller";
+    case "heat": return lv ? "Pitch protected in winter" : "Pitch suffers from December to February";
+    case "medical": return `Injuries heal ${Math.round(lv * 2.5)}% faster`;
+    case "train": return `First-team development ${Math.round((.85 + lv * .03) * 100)}%`;
+    case "youth": return `Youth development ${Math.round((.85 + lv * .03) * 100)}%`;
+  }
+  return "";
+}
+/* extra money per season one more level brings, after upkeep */
+const bldGain = (c, k, lv) => BLD[k] && BLD[k].grp === "money" ? bldIncome(c, k, lv + 1) - bldIncome(c, k, lv) - (bldUpkeep(c, k, lv + 1) - bldUpkeep(c, k, lv)) : null;
+const pips = (lv, max) => max === 1 ? "" : `<span class="pips" aria-label="Level ${lv} of ${max}">${Array.from({ length: max }, (_, i) => `<i class="${i < lv ? "on" : ""}"></i>`).join("")}</span>`;
+
+/* ---------- the site map: a small isometric drawing ---------- */
+const PLOTS = { train: [3, 4, 27, 22], youth: [35, 5, 16, 11], medical: [57, 5, 12, 11], hotel: [80, 8, 13, 13], office: [5, 34, 13, 11], museum: [5, 53, 13, 12], fans: [8, 78, 12, 12], shop: [34, 78, 17, 11], food: [57, 78, 15, 9], heat: [81, 31, 9, 8], parking: [80, 50, 17, 38] };
+function groundsMap(c) {
+  const P = (x, y, z = 0) => `${(450 + (x - y) * 4.2).toFixed(1)},${(34 + (x + y) * 2.32 - z * 4.6).toFixed(1)}`;
+  const poly = (pts, fill, extra = "") => `<polygon points="${pts.join(" ")}" fill="${fill}" ${extra}/>`;
+  const flat = (x, y, w, d, fill, extra) => poly([P(x, y), P(x + w, y), P(x + w, y + d), P(x, y + d)], fill, extra);
+  const line = (a, b, col, w = 1, extra = "") => `<polyline points="${a} ${b}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round" ${extra}/>`;
+  const SH = 'fill-opacity="1"';
+  const box = (x, y, w, d, z, h, wall, top, floors = 0) => {
+    let s = poly([P(x, y + d, z), P(x + w, y + d, z), P(x + w, y + d, z + h), P(x, y + d, z + h)], wall, SH) + poly([P(x, y + d, z), P(x + w, y + d, z), P(x + w, y + d, z + h), P(x, y + d, z + h)], "#1d2b24", 'fill-opacity=".10"');
+    s += poly([P(x + w, y, z), P(x + w, y + d, z), P(x + w, y + d, z + h), P(x + w, y, z + h)], wall, SH) + poly([P(x + w, y, z), P(x + w, y + d, z), P(x + w, y + d, z + h), P(x + w, y, z + h)], "#1d2b24", 'fill-opacity=".26"');
+    for (let i = 0; i < floors; i++) { const a = z + h * (i + .32) / floors, b = z + h * (i + .72) / floors; s += poly([P(x + .8, y + d, a), P(x + w - .8, y + d, a), P(x + w - .8, y + d, b), P(x + .8, y + d, b)], "#41606e", 'fill-opacity=".62"') + poly([P(x + w, y + .8, a), P(x + w, y + d - .8, a), P(x + w, y + d - .8, b), P(x + w, y + .8, b)], "#2f4a57", 'fill-opacity=".7"'); }
+    return s + poly([P(x, y, z + h), P(x + w, y, z + h), P(x + w, y + d, z + h), P(x, y + d, z + h)], top);
+  };
+  const pitch = (x, y, w, d) => { let s = flat(x, y, w, d, "#5d9c62"); for (let i = 0; i < 6; i += 2) s += flat(x + w * i / 6, y, w / 6, d, "#68a86c"); const L = 'fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="1"'; return s + `<polygon points="${[P(x + .8, y + .8), P(x + w - .8, y + .8), P(x + w - .8, y + d - .8), P(x + .8, y + d - .8)].join(" ")}" ${L}/>` + line(P(x + w / 2, y + .8), P(x + w / 2, y + d - .8), "#fff", 1, 'stroke-opacity=".75"'); };
+  const tree = (x, y, r) => { const [a, b] = P(x, y).split(",").map(Number); return `<ellipse cx="${a}" cy="${b}" rx="${r * 1.1}" ry="${r * .5}" fill="#1d2b24" fill-opacity=".14"/><circle cx="${a}" cy="${b - r * 1.05}" r="${r}" fill="#4d8557"/><circle cx="${a - r * .25}" cy="${b - r * 1.3}" r="${r * .62}" fill="#639c69"/>`; };
+  const c1 = c.colors[0], c2 = c.colors[1] || "#ffffff"; const wall = "#e9e4d8", roof = "#c9c6bb", brick = "#c98f6f";
+  const crane = (x, y) => { const t = P(x, y, 14), e = P(x + 9, y, 14), b = P(x - 3.5, y, 14); return line(P(x, y), t, "#d79a1e", 3) + line(b, e, "#d79a1e", 2.6) + line(P(x, y, 16), e, "#d79a1e", 1) + line(P(x, y, 16), b, "#d79a1e", 1) + line(t, P(x, y, 16), "#d79a1e", 2) + line(P(x + 7, y, 14), P(x + 7, y, 7), "#6b6b6b", 1); };
+  const empty = (x, y, w, d) => flat(x, y, w, d, "#cdbf9f", 'fill-opacity=".55" stroke="#8b7d5c" stroke-width="1.4" stroke-dasharray="5 4"');
+  const slab = (x, y, w, d) => flat(x - 1, y - 1, w + 2, d + 2, "#ddd8ca");
+  const DRAW = {
+    train: lv => { const n = lv >= 8 ? 4 : lv >= 5 ? 3 : lv >= 2 ? 2 : 1; const [x, y] = PLOTS.train; let s = ""; for (let i = 0; i < n; i++) s += pitch(x + (i % 2) * 14, y + Math.floor(i / 2) * 11, 12.5, 9.5); return n < 4 ? s + box(x + 16, y + 12.5, 8, 6, 0, 1.6 + lv * .2, wall, roof, 1) : s; },
+    youth: lv => { const [x, y, w, d] = PLOTS.youth; return slab(x, y, w, d) + box(x, y + 1, 6 + lv, 6, 0, 1.6 + lv * .35, wall, c1, lv > 5 ? 2 : 1); },
+    medical: lv => { const [x, y, w, d] = PLOTS.medical; const h = 1.8 + lv * .7; const s = slab(x, y, w, d) + box(x + 1, y + 1, 5 + lv, 7, 0, h, "#f3f3ef", "#dfe5e4", 1 + (lv > 2)); return s + flat3(x + 2.4 + lv / 2, y + 4, h); },
+    hotel: lv => { const [x, y, w, d] = PLOTS.hotel; return slab(x, y, w, d) + box(x + 1, y + 2, 11, 9, 0, 4 + lv * 3, "#d8d3c6", "#a9b3b1", 2 + lv * 2); },
+    office: lv => { const [x, y, w, d] = PLOTS.office; return slab(x, y, w, d) + box(x + 1, y + 1, 9, 8, 0, 2 + lv * 1.25, "#cfd8d8", "#e8ebe8", 1 + lv); },
+    museum: lv => { const [x, y, w, d] = PLOTS.museum; return slab(x, y, w, d) + box(x + 1, y + 1, 7 + lv * 1.4, 9, 0, 2.6 + lv * .7, brick, "#9c5f45", 1) + box(x + 3, y + 3, 3 + lv, 4.5, 2.6 + lv * .7, 1.1, wall, "#d8b25a"); },
+    fans: lv => { const [x, y, w, d] = PLOTS.fans; return slab(x, y, w, d) + box(x + 1, y + 1, 6 + lv * 1.5, 8, 0, 2.2 + lv * .5, c1, c2, 1) + line(P(x + 1, y + 11), P(x + 1, y + 11, 6), "#777", 2) + poly([P(x + 1, y + 11, 6), P(x + 5, y + 11, 5.4), P(x + 1, y + 11, 4)], c1); },
+    shop: lv => { const [x, y, w, d] = PLOTS.shop; const ww = 7 + lv * 1.8, h = 2 + lv * .45; return slab(x, y, w, d) + box(x + .5, y + 1, ww, 8, 0, h, wall, c1, 1) + poly([P(x + .5, y + 9, h * .92), P(x + .5 + ww, y + 9, h * .92), P(x + .5 + ww, y + 10.6, h * .66), P(x + .5, y + 10.6, h * .66)], c2, 'stroke="#1d2b24" stroke-opacity=".25"'); },
+    food: lv => { const [x, y, w, d] = PLOTS.food; let s = slab(x, y, w, d); for (let i = 0; i < Math.max(1, lv); i++) s += box(x + .6 + i * 2.9, y + 2.5, 2.1, 3, 0, 1.5, wall, i % 2 ? "#e9e4d8" : "#c8553d"); return s; },
+    heat: () => { const [x, y] = PLOTS.heat; return line(P(74, y + 5), P(x + 1, y + 5), "#b8503c", 3) + box(x, y + 1, 6, 6, 0, 2.4, brick, "#8d8d86") + box(x + 4, y + 2, 1.4, 1.4, 2.4, 3, "#b9b4a8", "#8d8d86"); },
+    parking: lv => {
+      const [x, y, w, d] = PLOTS.parking; const n = Math.max(1, lv), dd = d * n / 5; let s = flat(x, y, w, dd, "#a9aca8"); const cols = ["#d9dcdc", "#b0483e", "#3f6b8f", "#e8e3d4", "#4c4f52", c1];
+      for (let r = 0; r < n * 2; r++) { const yy = y + .8 + r * 3.75; for (let i = 0; i < 7; i++) if (h01(c.id + "car" + r + i) < .72) s += box(x + .9 + i * 2.25, yy, 1.35, 2.3, 0, .7, cols[Math.floor(h01(c.id + "col" + r + i) * cols.length)], cols[Math.floor(h01(c.id + "col" + r + i) * cols.length)]); }
+      return s;
+    }
+  };
+  function flat3(x, y, z) { const q = (a, b, w, d) => poly([P(a, b, z), P(a + w, b, z), P(a + w, b + d, z), P(a, b + d, z)], "#c0392b"); return q(x, y - .5, 3, 1) + q(x + 1, y - 1.5, 1, 3); }
+  /* stadium: stands grow with their capacity; the near ones stay low so you can see the pitch */
+  const st = G.stadiums[c.stadiumId]; const lights = bldLv(c, "lights"); const H = i => { const s = st.stands[i] || { seats: 0, standing: 0 }; return clamp(1.2 + Math.sqrt((s.seats + s.standing) / 1000) * 1.35, 1.4, 9); };
+  const mast = (x, y) => { const [a, b] = P(x, y, 15).split(",").map(Number); return line(P(x, y), P(x, y, 15), "#8f9694", 2.4) + `<rect x="${a - 8}" y="${b - 7}" width="16" height="8" rx="1.5" fill="#f6efc9" stroke="#8f9694" stroke-width="1.4"/>`; };
+  const seats = (pts, rows) => { let s = poly(pts.map(p => P(...p)), c1); for (let i = 1; i < rows; i++) { const t = i / rows, m = (a, b) => a.map((v, j) => v + (b[j] - v) * t); s += line(P(...m(pts[0], pts[3])), P(...m(pts[1], pts[2])), i % 2 ? c2 : "#1d2b24", 1, 'stroke-opacity=".45"'); } return s; };
+  const h0 = H(0), h2 = H(2), h1 = Math.min(3.6, H(1) * .5), h3 = Math.min(3.6, H(3) * .5); const roofT = "#eef0ec";
+  let s = flat(31, 28, 45, 41, "#d3cfc2");
+  if (lights) s += mast(33, 30) ;
+  s += pitch(41, 39, 25, 19);
+  s += poly([P(41, 31), P(66, 31), P(66, 31, h0), P(41, 31, h0)], wall) + seats([[41, 38, .6], [66, 38, .6], [66, 31, h0], [41, 31, h0]], 5) + poly([P(66, 38), P(66, 31), P(66, 31, h0), P(66, 38, .6)], "#b9b5a8");
+  if (st.stands[0] && st.stands[0].roof) s += poly([P(41, 30.6, h0 + 1.6), P(66, 30.6, h0 + 1.6), P(66, 35, h0 + 1), P(41, 35, h0 + 1)], roofT, 'stroke="#9aa19d" stroke-width="1"') + line(P(66, 31, h0), P(66, 30.6, h0 + 1.6), "#9aa19d", 1.6);
+  s += seats([[40, 39, .6], [40, 58, .6], [33, 58, h2], [33, 39, h2]], 5) + poly([P(33, 58), P(40, 58), P(40, 58, .6), P(33, 58, h2)], "#cbc7ba");
+  if (st.stands[2] && st.stands[2].roof) s += poly([P(32.6, 39, h2 + 1.6), P(32.6, 58, h2 + 1.6), P(37, 58, h2 + 1), P(37, 39, h2 + 1)], roofT, 'stroke="#9aa19d" stroke-width="1"');
+  if (lights) s += mast(73.5, 30) + mast(33, 66);
+  s += box(67, 39, 6, 19, 0, h3, wall, st.stands[3] && st.stands[3].roof ? roofT : c1, 1) + box(41, 59, 25, 6, 0, h1, wall, st.stands[1] && st.stands[1].roof ? roofT : c1, 1);
+  if (lights) s += mast(73.5, 66);
+  if (c.projects.some(p => /^st\d|^vip|^pitch/.test(p.key))) s += crane(70, 62);
+  const lab = (x, y, w, d, t, dy = 13, dx = 0) => { const a = +P(x + w / 2, y + d / 2).split(",")[0] + dx, b = Math.max(...[P(x + w, y + d)].map(q => +q.split(",")[1])); return `<text class="maplab" x="${a}" y="${b + dy}" text-anchor="middle">${esc(t)}</text>`; };
+  const stadium = `<g class="bl" data-a="go" data-r="stadium" tabindex="0" role="button" aria-label="Stadium">${s}</g>`;
+  const one = k => {
+    const i = bldInfo(c, k), pl = PLOTS[k]; if (!i.open) return "";
+    const art = i.lv ? DRAW[k](i.lv) : empty(...pl); const cr = i.pr ? crane(pl[0] + pl[2] * .55, pl[1] + Math.min(pl[3], 12) * .8) : "";
+    return `<g class="bl" data-a="bld" data-k="${k}" tabindex="0" role="button" aria-label="${esc(i.label)}">${art}${cr}</g>`;
+  };
+  let trees = ""; const free = [[31, 24], [52, 21], [72, 22], [76, 4], [96, 4], [97, 24], [94, 45], [24, 32], [23, 50], [2, 50], [2, 70], [25, 70], [27, 92], [30, 76], [53, 93], [75, 74], [76, 92], [2, 96], [44, 95], [66, 95], [20, 30], [95, 34], [76, 47], [3, 30], [54, 3], [72, 3], [24, 97], [2, 84]];
+  const base = flat(0, 0, 100, 100, "#a9c39b") + poly([P(0, 100), P(100, 100), P(100, 100, -2.4), P(0, 100, -2.4)], "#86a07a") + poly([P(100, 0), P(100, 100), P(100, 100, -2.4), P(100, 0, -2.4)], "#6f8a65")
+    + flat(0, 71.5, 79.6, 4.5, "#d9d5c8") + flat(26, 0, 4, 100, "#d9d5c8") + flat(77, 0, 2.6, 100, "#d9d5c8") + flat(26, 24, 74, 3, "#d9d5c8");
+  free.forEach(([x, y], i) => { trees += tree(x, y, 6 + hnoise(c.id + "t" + i) * 1.8); });
+  const order = ["train", "youth", "medical", "hotel", "office"], front = ["heat", "museum", "fans", "parking", "shop", "food"];
+  const labs = Object.keys(PLOTS).map(k => { const i = bldInfo(c, k); const pl = PLOTS[k].slice(); if (k === "parking" && i.lv) pl[3] *= i.lv / 5; return i.open ? lab(...pl, i.label, ...(({ train: [-46], youth: [8, -14], medical: [10, 4], hotel: [6, 14] })[k] || [])) : ""; }).join("") + lab(31, 28, 45, 41, G.stadiums[c.stadiumId].name, -3).replace('class="maplab"', 'class="maplab notr"');
+  return `<div class="gmap"><svg viewBox="20 0 860 520" role="group" aria-label="Map of the club grounds">${base}${trees}${order.map(one).join("")}${stadium}${front.map(one).join("")}<g aria-hidden="true" pointer-events="none">${labs}</g></svg></div>`;
+}
+
+const bldState = (c, i, acts) => {
+  if (i.pr) return `<div style="flex:1"><div class="tiny muted" style="margin-bottom:4px">${plural(Math.max(1, Math.ceil(i.pr.left)), "week")} to go</div>${meter(i.pr.weeks - i.pr.left, i.pr.weeks)}</div>`;
+  if (i.od) return `<span class="badge info">Queued</span>`;
+  if (!i.next) return `<span class="badge acc">${i.max === 1 ? "Built" : "Highest level"}</span>`;
+  if (!acts) return `<span class="small muted num">${fmtMoney(i.next.cost)}</span>`;
+  return `<span class="small ink2 num">${fmtMoney(i.next.cost)}</span><button class="btn sm" data-a="bld" data-k="${i.k}">${i.lv ? "Upgrade" : "Build"}</button>`;
+};
+const gsMoney = v => (v >= 0 ? "+" : "−") + fmtMoney(Math.abs(v));
+VIEWS.grounds = () => {
+  const c = viewerClub(); const acts = foActs(); const g = groundsOf(c); const keys = Object.keys(PLOTS).map(k => bldInfo(c, k)).concat(bldInfo(c, "lights")).filter(i => i.open);
+  const inc = c.fin.inc; const earned = ["merchandise", "catering", "parking", "museum", "hotel"].reduce((s, k) => s + (inc[k] || 0), 0);
+  const card = i => { const gain = i.next ? bldGain(c, i.k, i.lv) : null;
+    return `<div class="bcard"><div class="between"><button class="lk bn" data-a="bld" data-k="${i.k}">${esc(i.label)}</button>${pips(i.lv, i.max)}</div>
+      <div class="small ink2">${esc(bldEffect(i.k, i.lv))}</div>
+      ${gain !== null ? `<div class="tiny muted"><span>Next level per season:</span> <b class="num ${gain >= 0 ? "good" : "bad"}">${gsMoney(gain)}</b></div>` : ""}
+      <div class="between bfoot">${bldState(c, i, acts)}</div></div>`; };
+  const sel = (k, opts) => `<select ${acts ? `data-c="sell" data-k="${k}"` : "disabled"}>${opts.map(([v, l]) => `<option value="${v}" ${g.sell[k] === v ? "selected" : ""}>${l}</option>`).join("")}</select>`;
+  const ps = clubPlayers(c.id, "first").map(p => ({ p, w: Math.pow(p.ovr / 60, 9) * ({ FWD: 1.6, MID: 1.2, DEF: .8, GK: .6 })[POS_GROUP[p.pos]] })); const tw = ps.reduce((s, x) => s + x.w, 0) || 1;
+  const shirts = (inc.merchandise || 0) * .5 / (75 * TX()); const top = ps.sort((a, b) => b.w - a.w).slice(0, 5);
+  return `<div class="page-h"><div><h1>Club grounds</h1><div class="sub">Everything around the pitch. Tap a building to see what it does and what the next level costs.</div></div></div>
+  <section class="panel" style="padding:0;overflow:hidden">${groundsMap(c)}</section>
+  <div class="kpis" style="margin:14px 0">
+    <div class="kpi"><div class="v">${fmtMoney(c.cash)}</div><div class="l">Bank balance</div></div>
+    <div class="kpi"><div class="v">${fmtMoney(earned)}</div><div class="l">Earned by the grounds this season</div></div>
+    <div class="kpi"><div class="v">${fmtMoney(groundsUpkeep(c))}</div><div class="l">Upkeep per season</div></div>
+    <div class="kpi"><div class="v">${c.projects.length}</div><div class="l">Building sites</div></div>
+  </div>
+  ${Object.keys(BGRP).map(gr => `<section class="panel"><div class="panel-h"><h3>${BGRP[gr]}</h3></div><div class="bgrid">${keys.filter(i => i.grp === gr).map(card).join("")}</div></section>`).join("")}
+  <div class="cols c2" style="margin-top:14px">
+    <section class="panel"><div class="panel-h"><h3>Prices & shirts</h3></div>
+      <div class="stack">
+        <label class="f">Prices in the fan shop${sel("merch", [[1, "Fair — happier fans, 8% less income"], [2, "Normal"], [3, "Expensive — 10% more income, grumpier fans"]])}</label>
+        <label class="f">Prices at the snack bars${sel("food", [[1, "Fair — happier fans, 15% less income"], [2, "Normal"], [3, "Expensive — 15% more income, grumpier fans"]])}</label>
+        <label class="f">New shirt design${sel("kit", [[0, "Every second season"], [1, "Every season — 10% more income, fans call it a rip-off"]])}</label>
+      </div>
+      <p class="tiny muted" style="margin:10px 0 0">Unhappy fans buy less and stay at home, so high prices don't always pay off.</p></section>
+    <section class="panel"><div class="panel-h"><h3>Best-selling shirts</h3><span class="small muted">This season</span></div>
+      ${shirts >= 1 ? `<div class="list">${top.map(x => `<div class="li small"><span>${posChip(x.p.pos)} ${plink(x.p)}</span><span class="num">${Math.round(shirts * x.w / tw).toLocaleString("en-GB")}</span></div>`).join("")}</div>` : '<div class="empty">Nothing yet this season.</div>'}
+      <p class="tiny muted" style="margin:10px 0 0">A real star lifts all merchandise by up to 15%.</p></section>
+  </div>`;
+};
+C.sell = el => { const c = viewerClub(); groundsOf(c).sell[el.dataset.k] = +el.value; touch(); rerender(); };
+A.bld = d => showModal(() => {
+  const c = viewerClub(), acts = foActs(), i = bldInfo(c, d.k), n = i.next; const gain = n ? bldGain(c, i.k, i.lv) : null; const short = n && c.cash < n.cost * .25;
+  const can = acts && n && !i.pr && !i.od;
+  const years = gain > 0 ? n.cost / gain : 0;
+  return { title: `<h2>${esc(i.label)}</h2>`, sub: i.max > 1 ? `Level ${i.lv} of ${i.max}` : i.lv ? "Built" : "Not built yet", size: "narrow",
+    body: `<p class="ink2">${esc(i.desc)}</p><dl class="kv"><dt>Now</dt><dd>${esc(bldEffect(i.k, i.lv))}</dd>${n ? `<dt>${i.max === 1 ? "Once built" : "Next level"}</dt><dd>${esc(bldEffect(i.k, i.lv + 1))}</dd><dt>Cost</dt><dd>${fmtMoney(n.cost)}</dd><dt>Duration</dt><dd>${plural(n.weeks, "week")}</dd>` : ""}
+      ${BLD[i.k] && n ? `<dt>Extra upkeep per season</dt><dd>${fmtMoney(bldUpkeep(c, i.k, i.lv + 1) - bldUpkeep(c, i.k, i.lv))}</dd>` : ""}
+      ${gain !== null ? `<dt>Extra income per season</dt><dd class="${gain >= 0 ? "good" : "bad"}">${gsMoney(gain)}</dd>${years ? `<dt>Pays for itself after</dt><dd>${years > 25 ? "more than 25 seasons" : "about " + plural(Math.max(1, Math.round(years)), "season")}</dd>` : ""}` : ""}</dl>
+      ${gain !== null ? '<p class="tiny muted">An estimate after upkeep, based on your current crowds and fans.</p>' : ""}
+      ${i.pr ? `<div class="note info small"><span>Under construction.</span> <span>${plural(Math.max(1, Math.ceil(i.pr.left)), "week")} to go</span></div>` : i.od ? '<div class="note info small">Queued. Work starts at the next sim.</div>' : can ? short ? `<div class="note warn small"><span>A quarter of the cost must be in the bank to start:</span> <b>${fmtMoney(n.cost * .25)}</b></div>` : '<p class="tiny muted">Paid in weekly instalments while the work goes on.</p>' : ""}`,
+    foot: `<button class="btn" data-a="close">Close</button>${can ? `<button class="btn pri" data-a="buildNow" data-k="${BLD[i.k] ? "b_" + i.k : i.k}" ${short ? "disabled" : ""}>${i.lv ? "Upgrade" : "Build"}</button>` : ""}` };
+});
+A.buildNow = d => {
+  const c = viewerClub(); const p = stadiumProjects(c).find(x => x.key === d.k); if (!p || c.projects.some(x => x.key === d.k) || c.orders.some(o => o.key === d.k)) return;
+  addOrder(c, { t: "project", ...p }); touch(); closeModal(); toast("Queued. Work starts at the next sim."); rerender();
+};
+document.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target.matches && e.target.matches('g[role="button"]')) { e.preventDefault(); e.target.dispatchEvent(new MouseEvent("click", { bubbles: true })); } });
+
+/* ---------- Bank loans (Finances page) ---------- */
+function loanPanel(c) {
+  const g = groundsOf(c), acts = foActs(), lim = loanLimit(c), q = c.orders.find(o => o.t === "loan");
+  return `<section class="panel" style="margin-top:14px"><div class="panel-h"><h3>Bank loans</h3><span class="small muted"><span>Still owed</span> <span class="num">${fmtMoney(loanDebt(c))}</span></span></div>
+    ${g.loans.length ? `<div class="list" style="margin-bottom:14px">${g.loans.map(l => { const rq = c.orders.some(o => o.t === "repay" && o.loanId === l.id); return `<div class="li"><span><b>${LOANS[l.plan].label}</b> <span class="num">${fmtMoney(l.amt)}</span><br><span class="small muted"><span class="num">${fmtMoney(l.weekly)}</span> <span>a week</span> · ${plural(l.left, "week")} to go</span></span>${rq ? '<span class="badge info">Queued</span>' : acts ? `<button class="btn sm" data-a="loanRepay" data-id="${l.id}" ${c.cash < loanPayoff(l) ? "disabled" : ""}>Pay off early</button>` : ""}</div>`; }).join("")}</div>` : ""}
+    <div class="between"><div><div class="small ink2">${q ? "Your loan request goes to the bank at the next sim." : lim >= 1000 ? "Borrow for a building now, pay it back week by week." : "The bank will not lend us any more money at the moment."}</div><div class="tiny muted"><span>We can borrow up to</span> <span class="num">${fmtMoney(lim)}</span></div></div>
+      ${acts && lim >= 1000 && !q ? '<button class="btn" data-a="loanAsk">Take a loan</button>' : ""}</div></section>`;
+}
+let LOAN_ASK = null;
+A.loanAsk = () => { const c = viewerClub(); LOAN_ASK = { plan: "medium", amount: niceRound(loanLimit(c) * .4) }; loanWindow(); };
+function loanWindow() {
+  showModal(() => { const c = viewerClub(), lim = loanLimit(c), q = LOAN_ASK; const amt = clamp(Math.round(q.amount || 0), 0, lim), r = loanRate(c, q.plan), w = loanWeekly(amt, LOANS[q.plan].years, r);
+    return { title: "<h2>Take a loan</h2>", size: "narrow",
+      body: `<div class="stack"><label class="f">Amount (${CUR()})<input type="number" min="0" max="${lim}" value="${amt}" data-c="loanAmt"><span class="h"><span>Highest amount</span> <span class="num">${fmtMoney(lim)}</span></span></label>
+        <div class="stack2">${Object.entries(LOANS).map(([k, p]) => `<button class="choice lchoice ${q.plan === k ? "on" : ""}" data-a="loanPlan" data-v="${k}"><span class="between"><span class="t">${p.label}</span><span class="num">${loanRate(c, k)}%</span></span><span class="d">${plural(p.years, "season")} · <span class="num">${fmtMoney(loanWeekly(amt, p.years, loanRate(c, k)))}</span> <span>a week</span></span></button>`).join("")}</div>
+        <dl class="kv"><dt>You pay back in total</dt><dd>${fmtMoney(w * LOANS[q.plan].years * 52)}</dd><dt>Interest</dt><dd>${fmtMoney(w * LOANS[q.plan].years * 52 - amt)}</dd></dl>
+        <p class="tiny muted">The money goes to the bank account. It does not raise your transfer budget.</p></div>`,
+      foot: `<button class="btn" data-a="close">Cancel</button><button class="btn pri" data-a="loanOk" ${amt < 1000 ? "disabled" : ""}>Ask the bank</button>` }; });
+}
+A.loanPlan = d => { LOAN_ASK.plan = d.v; refreshModal(); };
+C.loanAmt = el => { LOAN_ASK.amount = +el.value || 0; refreshModal(); };
+A.loanOk = () => { const c = viewerClub(); addOrder(c, { t: "loan", plan: LOAN_ASK.plan, amount: clamp(Math.round(LOAN_ASK.amount), 0, loanLimit(c)) }); touch(); closeModal(); toast("Loan request queued"); rerender(); };
+A.loanRepay = d => { const c = viewerClub(), l = groundsOf(c).loans.find(x => x.id === d.id); if (!l) return; confirmBox("Pay off this loan?", `<span>Paying it off now costs</span> <b>${fmtMoney(loanPayoff(l))}</b>`, "Pay off early", () => { addOrder(c, { t: "repay", loanId: l.id }); touch(); rerender(); }); };
 
 /* ---------- Sponsors ---------- */
 VIEWS.sponsors = () => {
@@ -11202,7 +11527,7 @@ function teamBlock(c) {
   const box = G.inbox[c.id] || [];
   return {
     clubId: c.id,
-    controls: { control: c.control, tactics: c.tactics, lineup: c.lineup, training: c.training, guidelines: c.guidelines, ticket: c.ticket, youthBudget: c.budget.youth, shortlist: c.shortlist || [], mreq: (c.mreq || []).filter(r => r.status === "open"), academy: c.academy || null, crest: c.crest || null, kits: c.kits || null, agm: c.agm || null, brief: c.brief || null, ownIdentity: !!c.ownIdentity, reg: c.reg || null, disc: c.disc || null },
+    controls: { control: c.control, tactics: c.tactics, lineup: c.lineup, training: c.training, guidelines: c.guidelines, ticket: c.ticket, youthBudget: c.budget.youth, shortlist: c.shortlist || [], mreq: (c.mreq || []).filter(r => r.status === "open"), academy: c.academy || null, crest: c.crest || null, kits: c.kits || null, agm: c.agm || null, brief: c.brief || null, ownIdentity: !!c.ownIdentity, reg: c.reg || null, disc: c.disc || null, sell: groundsOf(c).sell },
     squads: clubPlayers(c.id).map(p => ({ id: p.id, squad: p.squad, listed: !!p.listed, ykeep: p.ykeep ?? null, num: p.num || null })),
     orders: c.orders, read: box.filter(m => m.read).map(m => m.id)
   };
@@ -11271,6 +11596,7 @@ function applyTeamBlock(c, tf, warn) {
   if (k.training) c.training = { focus: TRAINING_FOCUS[k.training.focus] ? k.training.focus : "coach", intensity: clamp(Math.round(+k.training.intensity || 2), 1, 3) };
   if (k.guidelines) c.guidelines = { youth: !!k.guidelines.youth, rotation: clamp(Math.round(+k.guidelines.rotation || 2), 1, 3), cup: k.guidelines.cup === "rotate" ? "rotate" : "normal" };
   if (k.ticket) for (const t of ["standing", "seated", "vip"]) if (isFinite(+k.ticket[t])) c.ticket[t] = clamp(Math.round(+k.ticket[t] * 10) / 10, 0, 5000);
+  if (k.sell && typeof k.sell === "object") groundsOf(c).sell = { merch: SELL_F.merch[k.sell.merch] ? +k.sell.merch : 2, food: SELL_F.food[k.sell.food] ? +k.sell.food : 2, kit: +k.sell.kit === 1 ? 1 : 0 };
   if (isFinite(+k.youthBudget)) { const board = niceRound(estRevenue(c) * .03 * (0.6 + c.fac.youth / 10)); c.budget.youth = clamp(Math.round(+k.youthBudget), Math.round(board * .5), Math.round(board * 2)); }
   if (k.academy && complexAcademy()) { const A = academyOf(c), a = k.academy; for (const t of YOUTH_ORDER) if (a.teams && t in a.teams) A.teams[t] = !!a.teams[t]; A.manager = a.manager === "gm" ? "gm" : "hoy"; if (a.split) { const sp = {}; let tot = 0; for (const x of Object.keys(SPLIT_KEYS)) { sp[x] = clamp(Math.round(+a.split[x] || 0), 0, 100); tot += sp[x]; } if (tot > 0) { for (const x in sp) sp[x] = Math.round(sp[x] * 100 / tot); A.split = sp; } } A.coaches = {}; for (const t in (a.coaches || {})) { const s = G.staff[a.coaches[t]]; if (s && s.clubId === c.id && YOUTH_TEAMS[t]) A.coaches[t] = s.id; } for (const t in (a.size || {})) if (YOUTH_TEAMS[t]) A.size[t] = clamp(Math.round(+a.size[t] || 20), 11, 35); }
   const hex = v => typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v);
@@ -12482,7 +12808,7 @@ const PRESTIGE_LOCK = new Set("editPlayer newPlayer epSave epScale epRetire epDe
 const GM_ONLY = new Set(("foundWomen loanOut loanIn releaseP toggleList boardReq brdKind pickCamp " +
   "respond acceptCounter withdraw counterOffer negotiate negSel negSubmit findVolunteer hireStaff hireOk fireStaff renewStaff " +
   "acadMgr acadTeam acadSplit acadSize acadCoach ykeep promote youthBudget discRed " +
-  "ticket startProject haggleSp community chooseSponsor " +
+  "ticket startProject buildNow sell loanAsk loanPlan loanAmt loanOk loanRepay haggleSp community chooseSponsor " +
   "crest kit crestReset crestNoImg idRandom crestUpload editIdentity idOwn " +
   "findStaffRole agmVac agmAuto agmRoutine briefFreq agmPerm tradeSend tradeCounterOk").split(" "));
 function gmOnlyBlocked(k) {
@@ -13120,7 +13446,7 @@ addDict([
   ["Development this season", "Entwicklung diese Saison", "Ontwikkeling dit seizoen"], ["Coaching {0}", "Training {0}", "Coaching {0}"], ["Youth coaching {0}", "Jugendtraining {0}", "Jeugdtraining {0}"], ["Facilities {0}/{1} and {2}/{3}", "Einrichtungen {0}/{1} und {2}/{3}", "Faciliteiten {0}/{1} en {2}/{3}"], ["Team", "Mannschaft", "Team"], ["Change", "Veränderung", "Verandering"], ["Recent minutes", "Letzte Einsatzminuten", "Recente minuten"], ["Intensity", "Intensität", "Intensiteit"], ["Low", "Niedrig", "Laag"],
   ["Decisions that involve other clubs, players or money are carried out at the next sim — in the order the commissioner's engine processes them.", "Entscheidungen, die andere Vereine, Spieler oder Geld betreffen, werden bei der nächsten Sim ausgeführt – in der Reihenfolge, in der die Engine des Ligaleiters sie abarbeitet.", "Beslissingen over andere clubs, spelers of geld worden bij de volgende sim uitgevoerd – in de volgorde waarin de engine van de competitieleider ze verwerkt."],
   ["No orders. Bids, contract offers, staff hires, loans and releases appear here until the next sim.", "Keine Aufträge. Gebote, Vertragsangebote, Einstellungen, Leihen und Freistellungen erscheinen hier bis zur nächsten Sim.", "Geen opdrachten. Biedingen, contractaanbiedingen, aanstellingen, huur en ontslagen staan hier tot de volgende sim."], ["What travels with your team file", "Was in deiner Teamdatei steckt", "Wat er in je teambestand zit"],
-  ["Besides these orders: who decides lineup/tactics/training, your formation, sliders and XI, training plan, coach guidelines, ticket prices, youth budget, squad assignments, transfer-list flags and youth decisions.", "Neben diesen Aufträgen: wer über Aufstellung/Taktik/Training entscheidet, deine Formation, Regler und Elf, Trainingsplan, Trainervorgaben, Ticketpreise, Jugendbudget, Kaderzuordnung, Transferliste und Jugendentscheidungen.", "Naast deze opdrachten: wie beslist over opstelling/tactiek/training, je formatie, schuifregelaars en elftal, trainingsplan, richtlijnen voor de trainer, ticketprijzen, jeugdbudget, selectie-indeling, transferlijst en jeugdbeslissingen."],
+  ["Besides these orders: who decides lineup/tactics/training, your formation, sliders and XI, training plan, coach guidelines, ticket, shop and snack prices, youth budget, squad assignments, transfer-list flags and youth decisions.", "Neben diesen Aufträgen: wer über Aufstellung/Taktik/Training entscheidet, deine Formation, Regler und Elf, Trainingsplan, Trainervorgaben, Ticket-, Fanshop- und Imbisspreise, Jugendbudget, Kaderzuordnung, Transferliste und Jugendentscheidungen.", "Naast deze opdrachten: wie beslist over opstelling/tactiek/training, je formatie, schuifregelaars en elftal, trainingsplan, richtlijnen voor de trainer, ticket-, fanshop- en snackprijzen, jeugdbudget, selectie-indeling, transferlijst en jeugdbeslissingen."],
   ["Press statement", "Presseerklärung", "Persverklaring"], ["Published in the league newspaper at the next sim.", "Erscheint bei der nächsten Sim in der Ligazeitung.", "Verschijnt bij de volgende sim in de competitiekrant."], ["Queue statement", "Erklärung vormerken", "Verklaring inplannen"], ["Ask the board for money", "Vorstand um Geld bitten", "Het bestuur om geld vragen"], ["Extra transfer budget", "Zusätzliches Transferbudget", "Extra transferbudget"], ["Extra weekly wage budget", "Zusätzliches wöchentliches Gehaltsbudget", "Extra wekelijks salarisbudget"],
   ["Amount (€)", "Betrag (€)", "Bedrag (€)"], ["Send request", "Anfrage senden", "Verzoek versturen"], ["Board confidence {0}%. Asking lowers it slightly either way.", "Vertrauen des Vorstands {0} %. Jede Anfrage senkt es leicht.", "Vertrouwen van het bestuur {0}%. Vragen verlaagt het altijd een beetje."], ["Say something to the league…", "Sag der Liga etwas…", "Zeg iets tegen de competitie…"],
   ["No players match. Loosen the filters.", "Keine Spieler gefunden. Lockere die Filter.", "Geen spelers gevonden. Maak de filters ruimer."], ["You have not made any offers. Find players in Search and make a bid.", "Du hast noch keine Angebote gemacht. Such Spieler in der Suche und biete.", "Je hebt nog geen biedingen gedaan. Zoek spelers en doe een bod."], ["No offers waiting for you. Transfer-listing a player attracts interest.", "Keine Angebote für dich. Ein Spieler auf der Transferliste weckt Interesse.", "Geen biedingen voor jou. Een speler op de transferlijst trekt interesse."],
@@ -14830,6 +15156,49 @@ addDict([
   ["Reach the semi-final", "Halbfinale erreichen", "Halve finale halen"], ["Win a round", "Eine Runde überstehen", "Een ronde winnen"], ["Stay within the wage budget", "Im Gehaltsbudget bleiben", "Binnen het salarisbudget blijven"],
   ["Very rich", "Sehr reich", "Zeer rijk"], ["Comfortable", "Gut situiert", "Welgesteld"], ["Modest", "Bescheiden", "Bescheiden"], ["Tight", "Knapp", "Krap"],
   ["Tight", "Knapp", "Krap"]
+]);
+
+/* ---- club grounds & bank loans ---- */
+addDict([
+  ["Club grounds", "Vereinsgelände", "Clubterrein"], ["Everything around the pitch. Tap a building to see what it does and what the next level costs.", "Alles rund um den Platz. Tippe auf ein Gebäude, um zu sehen, was es bringt und was die nächste Stufe kostet.", "Alles rond het veld. Tik op een gebouw om te zien wat het doet en wat het volgende niveau kost."],
+  ["Map of the club grounds", "Karte des Vereinsgeländes", "Kaart van het clubterrein"], ["Fan shop", "Fanshop", "Fanshop"], ["Snack bars", "Imbissbuden", "Snackbars"], ["Car park", "Parkplatz", "Parkeerterrein"], ["Club offices", "Geschäftsstelle", "Clubkantoor"], ["Club museum", "Vereinsmuseum", "Clubmuseum"], ["Hotel & conference centre", "Hotel & Tagungszentrum", "Hotel & congrescentrum"], ["Fan house", "Fanhaus", "Supportershuis"], ["Floodlights", "Flutlicht", "Lichtmasten"], ["Undersoil heating", "Rasenheizung", "Veldverwarming"], ["Medical centre", "Medizinisches Zentrum", "Medisch centrum"], ["Training ground", "Trainingsgelände", "Trainingscomplex"],
+  ["Fan shop — level {0}", "Fanshop – Stufe {0}", "Fanshop — niveau {0}"], ["Snack bars — level {0}", "Imbissbuden – Stufe {0}", "Snackbars — niveau {0}"], ["Car park — level {0}", "Parkplatz – Stufe {0}", "Parkeerterrein — niveau {0}"], ["Club offices — level {0}", "Geschäftsstelle – Stufe {0}", "Clubkantoor — niveau {0}"], ["Club museum — level {0}", "Vereinsmuseum – Stufe {0}", "Clubmuseum — niveau {0}"], ["Hotel & conference centre — level {0}", "Hotel & Tagungszentrum – Stufe {0}", "Hotel & congrescentrum — niveau {0}"], ["Fan house — level {0}", "Fanhaus – Stufe {0}", "Supportershuis — niveau {0}"], ["Medical centre — level {0}", "Medizinisches Zentrum – Stufe {0}", "Medisch centrum — niveau {0}"],
+  ["fan shop", "Fanshop", "fanshop"], ["snack bars", "Imbissbuden", "snackbars"], ["car park", "Parkplatz", "parkeerterrein"], ["club offices", "Geschäftsstelle", "clubkantoor"], ["club museum", "Vereinsmuseum", "clubmuseum"], ["hotel & conference centre", "Hotel & Tagungszentrum", "hotel & congrescentrum"], ["fan house", "Fanhaus", "supportershuis"], ["floodlights", "Flutlicht", "lichtmasten"], ["undersoil heating", "Rasenheizung", "veldverwarming"], ["medical centre", "Medizinisches Zentrum", "medisch centrum"],
+  ["Shirts, scarves and mugs. Every level sells more to the same fans.", "Trikots, Schals und Tassen. Jede Stufe verkauft mehr an dieselben Fans.", "Shirts, sjaals en mokken. Elk niveau verkoopt meer aan dezelfde fans."],
+  ["Sausages, pies and drinks. Earns money from everyone who comes to a home match.", "Bratwurst, Brezeln und Getränke. Verdient an jedem, der zum Heimspiel kommt.", "Broodjes, snacks en drankjes. Verdient aan iedereen die naar een thuiswedstrijd komt."],
+  ["Easier to get here, so more fans come. They pay for parking too.", "Leichtere Anreise, also kommen mehr Fans. Und sie zahlen fürs Parken.", "Makkelijker bereikbaar, dus komen er meer fans. En ze betalen voor het parkeren."],
+  ["Room for a proper marketing team. New sponsor offers get better.", "Platz für ein richtiges Marketing-Team. Neue Sponsorenangebote werden besser.", "Ruimte voor een echt marketingteam. Nieuwe sponsoraanbiedingen worden beter."],
+  ["Visitors all year round. The more trophies in the cabinet, the more they come.", "Besucher das ganze Jahr. Je mehr Pokale in der Vitrine, desto mehr kommen.", "Het hele jaar bezoekers. Hoe meer prijzen in de kast, hoe meer er komen."],
+  ["Steady income that doesn't depend on results. Slow to pay back, but safe.", "Feste Einnahmen, unabhängig von den Ergebnissen. Zahlt sich langsam aus, ist aber sicher.", "Vaste inkomsten, los van de resultaten. Betaalt zich langzaam terug, maar is veilig."],
+  ["A home for the supporters' clubs. Keeps the mood up, even in bad spells.", "Ein Zuhause für die Fanclubs. Hält die Stimmung oben, auch in schlechten Phasen.", "Een thuis voor de supportersclubs. Houdt de sfeer goed, ook in mindere tijden."],
+  ["Without them, midweek matches kick off in the afternoon and a fifth of the crowd stays at work.", "Ohne Flutlicht beginnen Spiele unter der Woche am Nachmittag, und ein Fünftel der Zuschauer muss arbeiten.", "Zonder licht beginnen midweekse wedstrijden 's middags en blijft een vijfde van het publiek op het werk."],
+  ["Keeps the pitch in shape from December to February. A frozen, bumpy pitch causes injuries.", "Hält den Rasen von Dezember bis Februar in Form. Ein gefrorener, holpriger Platz führt zu Verletzungen.", "Houdt het veld van december tot februari in vorm. Een bevroren, hobbelig veld veroorzaakt blessures."],
+  ["Injured players come back sooner.", "Verletzte Spieler kehren schneller zurück.", "Geblesseerde spelers keren sneller terug."],
+  ["Better pitches and gym. The first team develops faster.", "Bessere Plätze und Krafträume. Die erste Mannschaft entwickelt sich schneller.", "Betere velden en krachthonk. Het eerste elftal ontwikkelt zich sneller."],
+  ["Better talents in the yearly youth intake, and they grow faster.", "Bessere Talente im jährlichen Jugendjahrgang, und sie entwickeln sich schneller.", "Betere talenten in de jaarlijkse jeugdlichting, en ze groeien sneller."],
+  ["Merchandise at {0}% of an average shop", "Merchandising bei {0}% eines Durchschnittsshops", "Merchandise op {0}% van een gemiddelde shop"], ["Only a few stalls outside the gates", "Nur ein paar Stände vor den Toren", "Alleen een paar kraampjes voor de poort"],
+  ["Attendance +{0}%", "Zuschauer +{0}%", "Toeschouwers +{0}%"], ["Attendance −{0}%", "Zuschauer −{0}%", "Toeschouwers −{0}%"], ["New sponsor offers +{0}%", "Neue Sponsorenangebote +{0}%", "Nieuwe sponsoraanbiedingen +{0}%"], ["New sponsor offers −{0}%", "Neue Sponsorenangebote −{0}%", "Nieuwe sponsoraanbiedingen −{0}%"],
+  ["Earns €{0} per visitor", "Bringt €{0} pro Besucher", "Levert €{0} per bezoeker op"], ["Earns £{0} per visitor", "Bringt £{0} pro Besucher", "Levert £{0} per bezoeker op"], ["Earns ${0} per visitor", "Bringt ${0} pro Besucher", "Levert ${0} per bezoeker op"],
+  ["Open for visitors all year", "Ganzjährig für Besucher geöffnet", "Het hele jaar open voor bezoekers"], ["Not built yet", "Noch nicht gebaut", "Nog niet gebouwd"], ["Fan mood target +{0}", "Fanstimmung: Zielwert +{0}", "Fanstemming: streefwaarde +{0}"], ["Evening kick-offs possible", "Abendspiele möglich", "Avondwedstrijden mogelijk"], ["Midweek crowds {0}% smaller", "Unter der Woche {0}% weniger Zuschauer", "Midweeks {0}% minder publiek"],
+  ["Pitch protected in winter", "Rasen im Winter geschützt", "Veld beschermd in de winter"], ["Pitch suffers from December to February", "Rasen leidet von Dezember bis Februar", "Veld lijdt van december tot februari"], ["Injuries heal {0}% faster", "Verletzungen heilen {0}% schneller", "Blessures genezen {0}% sneller"], ["First-team development {0}%", "Entwicklung der ersten Mannschaft {0}%", "Ontwikkeling eerste elftal {0}%"], ["Youth development {0}%", "Jugendentwicklung {0}%", "Jeugdontwikkeling {0}%"],
+  ["Earn money", "Geld verdienen", "Geld verdienen"], ["Fans & match day", "Fans & Spieltag", "Fans & wedstrijddag"], ["Team & pitch", "Mannschaft & Rasen", "Team & veld"], ["Earned by the grounds this season", "Einnahmen des Geländes in dieser Saison", "Verdiend door het terrein dit seizoen"], ["Upkeep per season", "Unterhalt pro Saison", "Onderhoud per seizoen"], ["Building sites", "Baustellen", "Bouwplaatsen"],
+  ["Next level per season", "Nächste Stufe pro Saison", "Volgend niveau per seizoen"], ["Highest level", "Höchste Stufe", "Hoogste niveau"], ["Built", "Gebaut", "Gebouwd"], ["Build", "Bauen", "Bouwen"], ["Upgrade", "Ausbauen", "Uitbreiden"], ["Queued", "Eingeplant", "In de wachtrij"], ["{0} weeks to go", "noch {0} Wochen", "nog {0} weken"], ["{0} week to go", "noch {0} Woche", "nog {0} week"], ["Level {0} of {1}", "Stufe {0} von {1}", "Niveau {0} van {1}"],
+  ["Prices & shirts", "Preise & Trikots", "Prijzen & shirts"], ["Prices in the fan shop", "Preise im Fanshop", "Prijzen in de fanshop"], ["Prices at the snack bars", "Preise an den Imbissbuden", "Prijzen bij de snackbars"], ["New shirt design", "Neues Trikot", "Nieuw shirtontwerp"], ["Normal", "Normal", "Normaal"],
+  ["Fair — happier fans, {0}% less income", "Fair – zufriedenere Fans, {0}% weniger Einnahmen", "Eerlijk — blijere fans, {0}% minder inkomsten"], ["Expensive — {0}% more income, grumpier fans", "Teuer – {0}% mehr Einnahmen, mürrischere Fans", "Duur — {0}% meer inkomsten, chagrijnigere fans"], ["Every second season", "Jede zweite Saison", "Om het seizoen"], ["Every season — {0}% more income, fans call it a rip-off", "Jede Saison – {0}% mehr Einnahmen, Fans nennen es Abzocke", "Elk seizoen — {0}% meer inkomsten, fans noemen het afzetterij"],
+  ["Unhappy fans buy less and stay at home, so high prices don't always pay off.", "Unzufriedene Fans kaufen weniger und bleiben zu Hause – hohe Preise lohnen sich nicht immer.", "Ontevreden fans kopen minder en blijven thuis, dus hoge prijzen lonen niet altijd."], ["Best-selling shirts", "Meistverkaufte Trikots", "Best verkochte shirts"], ["This season", "Diese Saison", "Dit seizoen"], ["A real star lifts all merchandise by up to {0}%.", "Ein echter Star steigert das gesamte Merchandising um bis zu {0}%.", "Een echte ster verhoogt alle merchandise met tot {0}%."], ["Nothing yet this season.", "Noch nichts in dieser Saison.", "Nog niets dit seizoen."],
+  ["Now", "Jetzt", "Nu"], ["Next level", "Nächste Stufe", "Volgend niveau"], ["Once built", "Nach dem Bau", "Na de bouw"], ["Extra upkeep per season", "Zusätzlicher Unterhalt pro Saison", "Extra onderhoud per seizoen"], ["Extra income per season", "Mehreinnahmen pro Saison", "Extra inkomsten per seizoen"], ["Pays for itself after", "Rechnet sich nach", "Terugverdiend na"], ["about {0} seasons", "etwa {0} Saisons", "ongeveer {0} seizoenen"], ["about {0} season", "etwa {0} Saison", "ongeveer {0} seizoen"], ["more than {0} seasons", "mehr als {0} Saisons", "meer dan {0} seizoenen"],
+  ["An estimate after upkeep, based on your current crowds and fans.", "Schätzung nach Abzug des Unterhalts, auf Basis deiner aktuellen Zuschauer und Fans.", "Een schatting na onderhoud, op basis van je huidige publiek en fans."], ["Under construction.", "Im Bau.", "In aanbouw."], ["Queued. Work starts at the next sim.", "Eingeplant. Die Arbeiten beginnen beim nächsten Sim.", "In de wachtrij. Het werk begint bij de volgende sim."], ["A quarter of the cost must be in the bank to start:", "Zum Start muss ein Viertel der Kosten auf dem Konto sein:", "Om te beginnen moet een kwart van de kosten op de bank staan:"], ["Paid in weekly instalments while the work goes on.", "Wird während der Bauzeit in Wochenraten bezahlt.", "Wordt tijdens de bouw in wekelijkse termijnen betaald."],
+  ["Fan shop, snack bars, floodlights, training ground, academy and more", "Fanshop, Imbissbuden, Flutlicht, Trainingsgelände, Nachwuchszentrum und mehr", "Fanshop, snackbars, lichtmasten, trainingscomplex, jeugdopleiding en meer"], ["Upkeep of the grounds", "Unterhalt des Geländes", "Onderhoud van het terrein"], ["Loan repayments", "Kreditraten", "Aflossing leningen"],
+  ["Bank", "Bank", "Bank"], ["Bank loans", "Bankkredite", "Bankleningen"], ["Still owed", "Restschuld", "Nog open"], ["Short loan", "Kurzer Kredit", "Korte lening"], ["Medium loan", "Mittlerer Kredit", "Middellange lening"], ["Long loan", "Langer Kredit", "Lange lening"], ["a week", "pro Woche", "per week"], ["Pay off early", "Vorzeitig tilgen", "Vervroegd aflossen"], ["Your loan request goes to the bank at the next sim.", "Dein Kreditantrag geht beim nächsten Sim an die Bank.", "Je leningaanvraag gaat bij de volgende sim naar de bank."],
+  ["Borrow for a building now, pay it back week by week.", "Jetzt für ein Bauprojekt leihen, Woche für Woche zurückzahlen.", "Leen nu voor een gebouw en betaal week na week terug."], ["The bank will not lend us any more money at the moment.", "Die Bank leiht uns im Moment kein weiteres Geld.", "De bank leent ons op dit moment geen geld meer."], ["We can borrow up to", "Wir können leihen bis zu", "We kunnen lenen tot"], ["Take a loan", "Kredit aufnehmen", "Lening afsluiten"], ["Highest amount", "Höchstbetrag", "Hoogste bedrag"], ["You pay back in total", "Du zahlst insgesamt zurück", "Je betaalt in totaal terug"], ["Interest", "Zinsen", "Rente"],
+  ["The money goes to the bank account. It does not raise your transfer budget.", "Das Geld geht auf das Vereinskonto. Dein Transferbudget steigt dadurch nicht.", "Het geld gaat naar de bankrekening. Je transferbudget stijgt er niet door."], ["Ask the bank", "Bank anfragen", "Bank vragen"], ["Loan request queued", "Kreditantrag eingeplant", "Leningaanvraag in de wachtrij"], ["Pay off this loan?", "Diesen Kredit tilgen?", "Deze lening aflossen?"], ["Paying it off now costs", "Jetzt tilgen kostet", "Nu aflossen kost"], ["Pay off a bank loan early", "Bankkredit vorzeitig tilgen", "Banklening vervroegd aflossen"],
+  ["Loan paid off", "Kredit abbezahlt", "Lening afgelost"], ["Loan paid out", "Kredit ausgezahlt", "Lening uitbetaald"], ["Loan refused", "Kredit abgelehnt", "Lening geweigerd"], ["Early repayment not possible", "Vorzeitige Tilgung nicht möglich", "Vervroegd aflossen niet mogelijk"], ["{0} seasons", "{0} Saisons", "{0} seizoenen"]
+]);
+I18N_RX.push([/^Take a bank loan: (.+)$/, "Bankkredit aufnehmen: $1", "Banklening afsluiten: $1"], [/^Start project: (.+)$/, "Projekt starten: $1", "Project starten: $1"]);
+genDict([
+  ["The last instalment has been paid.", "Die letzte Rate ist bezahlt.", "De laatste termijn is betaald."], ["We no longer owe the bank anything on this loan.", "Aus diesem Kredit schulden wir der Bank nichts mehr.", "Op deze lening zijn we de bank niets meer schuldig."],
+  ["The bank has transferred {}.", "Die Bank hat {1} überwiesen.", "De bank heeft {1} overgemaakt."], ["We pay back {} a week for {n} years.", "Wir zahlen {2} Jahre lang {1} pro Woche zurück.", "We betalen {2} jaar lang {1} per week terug."],
+  ["Paying off the loan costs {}, more than we have in the bank.", "Die Tilgung kostet {1}, mehr als wir auf dem Konto haben.", "Aflossen kost {1}, meer dan we op de bank hebben."], ["We paid {} and are free of this loan.", "Wir haben {1} bezahlt und sind diesen Kredit los.", "We hebben {1} betaald en zijn van deze lening af."]
 ]);
 
 /* =====================================================================
