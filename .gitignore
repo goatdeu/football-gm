@@ -2,3 +2,10 @@
 *.log
 public/data/*.sqlite*
 public/data/leagues/
+public/data/*
+!public/data/index.html
+!public/data/.htaccess
+node_modules/
+test/shots/
+.claude/settings.local.json
+.claude/agent-memory-local/

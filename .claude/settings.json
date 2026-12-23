@@ -1,0 +1,14 @@
+{
+  "agent": "football-gm",
+  "permissions": {
+    "allow": [
+      "Bash(npm run build)", "Bash(npm run lint)", "Bash(npm run check)", "Bash(npm run test:*)",
+      "Bash(node tools/build.mjs:*)", "Bash(node tools/lint.mjs)", "Bash(node tools/balance.mjs:*)",
+      "Bash(git status:*)", "Bash(git diff:*)", "Bash(git log:*)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [{ "matcher": "Edit|Write", "hooks": [{ "type": "command", "command": "if command -v node >/dev/null 2>&1; then node \"$CLAUDE_PROJECT_DIR/tools/hook.mjs\" pre; fi" }] }],
+    "PostToolUse": [{ "matcher": "Edit|Write", "hooks": [{ "type": "command", "command": "if command -v node >/dev/null 2>&1; then node \"$CLAUDE_PROJECT_DIR/tools/hook.mjs\" post; fi" }] }]
+  }
+}
