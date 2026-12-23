@@ -82,6 +82,7 @@ main{padding:22px 24px 60px;max-width:1280px;width:100%}
 .panel-h .act{font-size:13.5px}
 .cols{display:grid;gap:14px}
 .cols>*{min-width:0}
+.cols>.panel{margin-top:0}   /* the grid gap already spaces them */
 .c2{grid-template-columns:1fr 1fr} .c3{grid-template-columns:repeat(3,1fr)} .c4{grid-template-columns:repeat(4,1fr)}
 .c21{grid-template-columns:2fr 1fr} .c12{grid-template-columns:1fr 2fr}
 .stack>*+*{margin-top:14px}
@@ -3928,6 +3929,10 @@ function availableFor(c, comp) {
   const reg = p => comp === "F" || isRegistered(p, c);
   let ps = clubPlayers(c.id).filter(p => (p.squad === "first") && !p.inj && !(p.susp > 0 && comp !== "F") && reg(p));
   if (ps.length < 16) ps = ps.concat(clubPlayers(c.id).filter(p => (p.squad === "res" || p.squad === "u21") && !p.inj && !(p.susp > 0 && comp !== "F") && reg(p)).sort((a, b) => b.ovr - a.ovr).slice(0, 16 - ps.length));
+  if (!ps.some(p => p.pos === "GK")) {   // never put an outfield player in goal while the club still has a fit keeper
+    const gks = clubPlayers(c.id).filter(p => p.pos === "GK" && !p.inj && !(p.susp > 0 && comp !== "F") && !(p.loan && p.loan.to !== c.id));
+    const gk = (gks.some(reg) ? gks.filter(reg) : gks).sort((a, b) => b.ovr - a.ovr)[0]; if (gk) ps = ps.concat(gk);
+  }
   return ps;
 }
 
@@ -4877,14 +4882,16 @@ function aiTransfers(c, market) {
   const wb = wageBill(c.id); const wageRoom = c.budget.wage - wb;
   // surplus handling
   if (firsts.length > G.settings.squadMax - 2) {
-    const surplus = firsts.filter(p => !sel.xi.some(x => x.p === p)).sort((a, b) => (a.ovr - age(a) * .3) - (b.ovr - age(b) * .3));
+    const keepers = firsts.filter(p => p.pos === "GK").length;
+    const surplus = firsts.filter(p => !sel.xi.some(x => x.p === p) && !(p.pos === "GK" && keepers <= 2)).sort((a, b) => (a.ovr - age(a) * .3) - (b.ovr - age(b) * .3));
     for (const p of surplus.slice(0, firsts.length - (G.settings.squadMax - 3))) { if (age(p) >= 30 || p.ovr < 50 || chance(.3)) { p.listed = true; } }
     const cut = surplus[0]; if (cut && firsts.length > G.settings.squadMax && contractYears(cut) <= 1) { ORDER_HANDLERS.release(c, { pid: cut.id }); }
   }
-  if (sel.xi.length < 11 || firsts.length < G.settings.squadMin + 2) { aiSignFreeAgent(c, market, null); }
+  if (sel.xi.length < 11 || firsts.length < G.settings.squadMin + 2) { aiSignFreeAgent(c, market, firsts.some(p => p.pos === "GK") ? null : "GK"); }
   if (c.budget.transfer < 20000 && wageRoom < 200) return;
   // need
-  const scored = sel.xi.map(x => ({ pos: x.pos, e: effFast(x.p, x.pos), ovr: x.p.ovr, age: age(x.p) })).sort((a, b) => a.e - b.e);
+  // someone playing out of position is judged by how he does there, not by his rating elsewhere
+  const scored = sel.xi.map(x => { const e = effFast(x.p, x.pos); return { pos: x.pos, e, ovr: fitsPos(x.p, x.pos) ? x.p.ovr : Math.round(e), age: age(x.p) }; }).sort((a, b) => a.e - b.e);
   const avgE = scored.reduce((s, x) => s + x.e, 0) / Math.max(1, scored.length);
   const need = scored.find(x => x.e < avgE - 3 || x.age >= 33) || (chance(.25) ? scored[0] : null);
   if (!need) return;
@@ -4934,18 +4941,34 @@ function aiSignFreeAgent(c, market, pos) {
   const fas = (market || freeAgents()).filter(p => !p.clubId && sameG(p, c) && !ironCurtain(p, c) && (!pos || fitsPos(p, pos))).sort((a, b) => b.ovr - a.ovr);
   const avg = squadStrength(c.id);
   const okC = x => compFee(x) <= c.budget.transfer;
-  const p = fas.find(x => x.ovr >= avg - 12 && x.ovr <= avg + 6 && okC(x)) || fas.find(x => x.ovr >= avg - 18 && okC(x));
+  const p = fas.find(x => x.ovr >= avg - 12 && x.ovr <= avg + 6 && okC(x)) || fas.find(x => x.ovr >= avg - 18 && okC(x)) || (pos === "GK" ? fas.find(okC) : null);   // any keeper beats none
   if (!p) return;
   const dem = playerDemand(p, c, "free");
   const of = newOffer({ type: "free", from: c.id, to: null, pid: p.id, fee: 0, terms: { wage: dem.wage, years: Math.min(2, dem.years), status: dem.status, rel: 0, bonus: 0 }, stage: "player", ai: true });
   processOfferAtPlayerStage(of);
+}
+/* computer clubs fill gaps from their own reserves and academy: two keepers, enough bodies, and anyone good enough */
+function aiPromote(c) {
+  const own = p => !p.loan || p.loan.to === c.id;
+  const pool = clubPlayers(c.id).filter(p => p.squad !== "first" && own(p) && !p.inj && age(p) >= 17).sort((a, b) => b.ovr - a.ovr);
+  const firsts = clubPlayers(c.id, "first").filter(own); let n = firsts.length, gks = firsts.filter(p => p.pos === "GK").length;
+  const bar = firsts.map(p => p.ovr).sort((a, b) => b - a)[13] || 0;   // good enough for the matchday squad
+  const up = p => {
+    p.squad = "first"; n++; if (p.pos === "GK") gks++; pool.splice(pool.indexOf(p), 1);
+    p.con = { ...(p.con || { rel: 0, bonusGoal: 0 }), wage: Math.max((p.con && p.con.wage) || 0, wageFor(p.ovr, divOf(c).rep, c.g)), until: Math.max((p.con && p.con.until) || 0, G.cal.season + 2), status: "backup", signed: G.cal.season };
+    markDirty(); regArrival(p, c);
+  };
+  while (gks < 2) { const p = pool.find(x => x.pos === "GK"); if (!p) break; up(p); }
+  if (!gks) aiSignFreeAgent(c, null, "GK");
+  while (n < G.settings.squadMin + 4) { const p = pool.find(x => x.pos !== "GK"); if (!p) break; up(p); }
+  for (const p of pool.slice()) { if (n >= G.settings.squadMax - 4) break; if (p.pos !== "GK" && p.ovr >= bar) up(p); }
 }
 function aiRenewals(c) {
   const m = D.m(G.cal.date); if (!(m >= 1 && m <= 5)) return;
   for (const p of clubPlayers(c.id)) {
     if (!p.con || contractYears(p) > 1 || p.loan || !chance(.12)) continue;
     const rk = squadRank(p); const a = age(p);
-    const keep = p.squad !== "first" ? (p.pot >= squadStrength(c.id) - 4 && a <= 23) : (rk <= 18 && a <= 32) || (rk <= 6 && a <= 34);
+    const keep = p.squad !== "first" ? (p.pot >= squadStrength(c.id) - 4 && a <= 23) : (rk <= 18 && a <= 32) || (rk <= 6 && a <= 34) || (p.pos === "GK" && a <= 35 && clubPlayers(c.id, "first").filter(x => x.pos === "GK" && x.ovr > p.ovr).length < 2);
     if (!keep) continue;
     const dem = playerDemand(p, c, "extend");
     const t = { wage: dem.wage, years: a > 31 ? 1 : dem.years, status: p.squad === "first" ? dem.status : "youth", rel: 0 };
@@ -4983,7 +5006,7 @@ function aiManage(date, report) {
     if (c.human) { try { deputyManage(c, date, win, market, deadline); if (mgrOnly(c) && !isMidweek(date)) { mreqWeekly(c, date); if (chance(.25)) aiStaff(c); } } catch (e) { console.warn("deputy", e); } continue; }
     if (win && chance(D.m(date) === 7 ? .35 : deadline ? .45 : .2)) aiTransfers(c, market);
     else if (!win && clubPlayers(c.id, "first").filter(p => !p.inj).length < G.settings.squadMin) aiSignFreeAgent(c, null, null);
-    if (!isMidweek(date)) { aiRenewals(c); if (chance(.25)) aiStaff(c); aiBoardFiresCoach(c); }
+    if (!isMidweek(date)) { aiPromote(c); aiRenewals(c); if (chance(.25)) aiStaff(c); aiBoardFiresCoach(c); }
   }
 }
 
@@ -6545,7 +6568,7 @@ function regWeekly() {
   if (!regOn()) return;
   for (const c of Object.values(G.clubs)) {
     regList(c);
-    if (regWindow() && (!c.human || agmActive(c) || womenHead(c))) { const best = clubPlayers(c.id).filter(p => (p.squad === "first" || p.squad === "res") && !regFree(p) && !(p.loan && p.loan.from === c.id)).sort((a, b) => (a.squad === "first" ? 0 : 1) - (b.squad === "first" ? 0 : 1) || b.ovr - a.ovr).slice(0, regMax()); c.reg = c.reg.filter(id => regFree(G.players[id])).concat(best.map(p => p.id)); }
+    if (regWindow() && (!c.human || agmActive(c) || womenHead(c))) { let best = clubPlayers(c.id).filter(p => (p.squad === "first" || p.squad === "res") && !regFree(p) && !(p.loan && p.loan.from === c.id)).sort((a, b) => (a.squad === "first" ? 0 : 1) - (b.squad === "first" ? 0 : 1) || b.ovr - a.ovr); const gk2 = best.filter(p => p.pos === "GK").slice(0, 2); best = gk2.concat(best.filter(p => !gk2.includes(p))).slice(0, regMax()); c.reg = c.reg.filter(id => regFree(G.players[id])).concat(best.map(p => p.id)); }
   }
 }
 function regToggle(c, p) {
@@ -8422,12 +8445,12 @@ function kidsAndIntake(S) {
   // regular intake
   for (const c of Object.values(G.clubs)) {
     c._wk = 0; const plan = intakePlan(c); if (!plan.team) continue; const yq = plan.yq, n = plan.n, iage = YOUTH_TEAMS[plan.team].min;
-    const names = [];
+    const names = []; const needGK = clubPlayers(c.id).filter(p => p.pos === "GK").length < 4;
     for (let i = 0; i < n; i++) {
       let pot = clamp(Math.round(gauss(37 + c.fac.youth * 1.7 + (yq - 50) / 6 + c.rep * .1 + plan.potAdj * .7, 8)), 32, 90);
       if (chance(.004 + c.fac.youth * .0008)) pot = rnd(86, 96);   // a rare super talent
       const ovr = clamp(pot - rnd(18, 32) + (iage - 15) * 3, 18, 62);
-      const pos = pick(["GK","RB","CB","CB","LB","DM","CM","CM","RM","LM","AM","RW","LW","ST","ST"]);
+      const pos = i === 0 && needGK ? "GK" : pick(["GK","RB","CB","CB","LB","DM","CM","CM","RM","LM","AM","RW","LW","ST","ST"]);
       const p = makePlayer({ pos, age: iage, ovr, pot, nat: chance(1 - plan.foreign) ? hnat(c) : wpick(FOREIGN_MIX[c.nat] || { de: 1 }), clubId: c.id, squad: plan.team, rep: c.rep, youth: true, g: c.g });
       p.born = D.mk(S - iage, rnd(1, 12), rnd(1, 28)); p.kidsLeft = chance(.55) ? rnd(1, 3) : 0; p.tot = { ap: 0, g: 0, a: 0 };
       names.push(`${pname(p)} (${p.pos}, potential ${p.pot >= 80 ? "★★★★★" : p.pot >= 72 ? "★★★★" : p.pot >= 62 ? "★★★" : p.pot >= 52 ? "★★" : "★"})`);
