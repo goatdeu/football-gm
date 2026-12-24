@@ -169,6 +169,16 @@ table.t.compact td{padding:5px 8px}
 :root[data-theme="dark"] .mlab rect{fill:#161d24;stroke:#fff;stroke-opacity:.2} :root[data-theme="dark"] .mlab text{fill:#e4e9ee}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .mlab rect{fill:#161d24;stroke:#fff;stroke-opacity:.2} :root:not([data-theme="light"]) .mlab text{fill:#e4e9ee}}
 .bcard .btn.sm,.li .btn.sm{min-height:32px} .cmpk{margin-bottom:14px}.cmpk .kpis{grid-template-columns:repeat(auto-fit,minmax(110px,1fr))}.cmpk .kpi .v{font-size:21px}
+/* newspaper pictures, match header, club design page */
+.nite .nshade{display:block!important} .nite :is(.nlit,.nglow){display:inline!important} .dayl .nshade{display:none!important} .dayl :is(.nlit,.nglow){display:none!important}
+.npic{margin:0 0 14px;border-radius:var(--r-s);overflow:hidden} .npic .gmap svg,.mpic .gmap svg{display:block;width:100%;min-width:0;height:270px;max-height:none} .npic .bpic{border-radius:0} .npic .bpic svg{height:270px;width:100%} .npic figcaption{font-size:12.5px;color:var(--ink-3);padding:6px 0 0}
+.nposter{height:230px;display:flex;align-items:center;justify-content:center;gap:22px;background:linear-gradient(115deg,transparent 62%,color-mix(in srgb,var(--cb) 26%,transparent) 62% 78%,transparent 78%),linear-gradient(160deg,color-mix(in srgb,var(--ca) 62%,#e9e7df),color-mix(in srgb,var(--ca) 82%,#10151a))} .nposter svg{display:block;filter:drop-shadow(0 6px 10px rgba(0,0,0,.28))} .np-a{color:#fff;font-size:30px;text-shadow:0 1px 4px rgba(0,0,0,.5)}
+.mpic{position:relative;border-radius:var(--r-s);overflow:hidden;margin-bottom:10px} .mpic .gmap svg{height:310px} .mpov{position:absolute;inset:auto 0 0 0;display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:end;padding:56px 18px 14px;color:#fff;background:linear-gradient(transparent,rgba(9,14,18,.86) 62%)} .mpov .s{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;min-width:0} .mpov .s .lk,.mpov .s b{color:#fff;font-weight:600;font-size:16px;line-height:1.2} .mpov .sc{font-family:var(--num);font-weight:700;font-size:44px;line-height:1}
+.idstage{display:flex;align-items:center;justify-content:space-evenly;gap:26px;flex-wrap:wrap;padding:24px 18px;margin-bottom:14px;border-radius:var(--r);border:1px solid var(--line);background:radial-gradient(ellipse at 50% 0,color-mix(in srgb,var(--ca) 16%,var(--panel)),var(--panel) 75%)} .idstage svg{filter:drop-shadow(0 5px 9px rgba(0,0,0,.2))} .idk{display:flex;gap:34px} .idk figure{margin:0;text-align:center} .idk figcaption{font-size:12.5px;color:var(--ink-3);margin-top:8px}
+.dbody{margin-top:14px} .dbody h3{margin:16px 0 8px} .dbody>.btn{margin-top:12px}
+.dtiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px} .dtiles button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:10px 4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink-2);font:inherit;font-size:12px;line-height:1.15;cursor:pointer;min-height:64px} .dtiles button:hover:not(:disabled){border-color:var(--ink-3)} .dtiles button.on{border-color:var(--accent);background:var(--accent-soft);color:var(--ink);box-shadow:inset 0 0 0 1px var(--accent)} .dtiles button:disabled{cursor:default} .dtiles i{display:block;width:44px;height:30px;border-radius:5px;border:1px solid rgba(0,0,0,.2)} .dtiles.pairs{grid-template-columns:repeat(auto-fill,minmax(60px,1fr))} .dtiles.pairs button{min-height:0;padding:8px 4px}
+.swrow{display:flex;flex-wrap:wrap;gap:12px} .swrow input[type=color]{width:58px;height:38px;padding:2px;border:1px solid var(--line);border-radius:6px;background:var(--panel)} .splogo{vertical-align:-7px;margin-right:8px;flex-shrink:0}
+@media (max-width:700px){.npic .gmap.big svg,.npic .bpic svg{height:200px}.nposter{height:190px;gap:12px}.mpic .gmap.big svg{height:230px}.mpov{padding:50px 10px 12px}.mpov .s .lk{font-size:14px}.mpov .sc{font-size:34px}.idk{gap:18px}.idstage{padding:18px 8px}}
 /* office header and match card */
 .hero{position:relative;height:210px;overflow:hidden;border:1px solid var(--line);border-top:3px solid var(--club);border-radius:var(--r);background:var(--panel);margin-bottom:14px;box-shadow:var(--shadow)}
 .hero .art{position:absolute;inset:0 0 0 36%;display:block} .hero .gmap{height:100%;overflow:hidden} .hero .gmap svg{min-width:0;max-height:none;width:100%;height:100%}
@@ -3161,7 +3171,7 @@ function femSurname(ln, code) {
   if (code === "cz") { if (/ý$/.test(ln)) return ln.replace(/ý$/, "á"); if (/ová$/.test(ln)) return ln; return ln.replace(/[aeo]$/, "") + "ová"; }
   return ln;
 }
-function nameFor(natCode, g) { if (typeof isRegion === "function" && isRegion(natCode)) natCode = pnat(natCode); const code = NATIONALITIES[natCode]?.pool || natCode; const pool = poolFor(code); if (g === "f") return [pick(pool.female || poolFor("en").female), femSurname(pick(pool.last), code)]; return [pick(pool.first), pick(pool.last)]; }
+function nameFor(natCode, g) { if (typeof isRegion === "function" && isRegion(natCode)) natCode = pnat(natCode); const code = NATIONALITIES[natCode]?.pool || natCode; const pool = poolFor(code); if (g === "f") return [pick(pool.female || poolFor("en").female), femSurname(pick(pool.last), code)]; for (;;) { const n = [pick(pool.first), pick(pool.last)]; if (!REAL_STARS.has(n[0] +  + n[1])) return n; } }
 function localPool(nationId) { const n = NATIONS[nationId]; if (!n) return NATIONALITIES[nationId] ? NATIONALITIES[nationId].pool : "en"; if (n.region) return localPool(pnat(nationId)); if (n.pool) return n.pool; return { de: "de", at: "de", en: "en", sc: "sc", es: "es", it: "it", fr: "fr", nl: "nl", be: "be", pt: "pt", se: "sv", dk: "da" }[nationId] || n.lang; }
 
 /* ---------- Storage (IndexedDB) ---------- */
@@ -3426,6 +3436,241 @@ function sponsorNameFor(nationId) {
   return { name, ind: ind.k };
 }
 
+
+/* ---------- Top divisions modelled on real football (season 2025/26) ----------
+   Every club and player name is invented; strength, age, nationality, position, colours
+   and stadium size follow the real thing.
+   Club: name | city | group | short | colours | reputation | fans (k) | stadium (k) | standing % | founded | stadium name | crest emblem
+   Player: position, nationality, year of birth - rating + potential */
+const REAL_YEARS = [2024, 2028];
+const REAL_LEAGUES = {
+de: `Isar München|München|Bayern|ISA|#c8102e,#ffffff|99|112|75|18|1900|Isar-Arena|mountain
+GKde86-84 GKde03-76+85 GKde88-73 RBat97-83 RBhr00-79 RBfr00-77 CBfr98-84 CBde96-87 CBkr96-84 CBjp99-78 LBca00-83 LBpt93-82 DMde95-89 DMde04-82+88 CMde95-83 CMde05-76+86 AMde03-88+92 RWfr01-87+91 RWde08-70+89 LWco97-86 LWde95-82 STen93-90 STsn01-79+84
+Rheinwerk Leverkusen|Leverkusen|West|LEV|#d2232a,#161616|94|36|30|16|1904|Rheinwerk-Stadion|lion
+GKnl93-82 GKde91-76 RBes91-79 RBbr03-74+81 CBci99-83 CBfr00-80 CBen03-77+84 CBfr05-70+82 CBde94-81 LBes95-87 LBfr07-62+80 DMar98-83 DMes03-80+85 CMde92-78 AMar06-73+87 AMdz05-74+86 AMus02-79+84 RWng99-78 LWnl04-74+83 LWfr97-80 LWma05-77+87 STcz96-84 STng06-70+84
+Adler Frankfurt|Frankfurt|Südwest|ADF|#1a1a1a,#d2222d|92|70|59|33|1899|Mainpark|eagle
+GKbr03-77+85 GKde95-78 RBdk97-79 RBde04-75+83 CBde96-81 CBbe00-80 CBch03-74+82 LBde03-77+85 DMtn95-79 DMse04-79+85 CMdk05-71+80 CMdz02-76+82 AMtr05-76+86 AMde92-79 RWjp98-81 RWde02-76+80 LWfr05-74+84 STde00-80+83 STbe93-76 STfr03-75+81
+Westfalia Dortmund|Dortmund|West|WDO|#f5d10a,#161616|96|96|81|30|1909|Westfalenpark-Stadion|bee
+GKch97-87 GKde91-75 RBno97-79 RBbr02-76+82 CBde99-86 CBde96-82 CBde95-78 CBde94-79 LBdz95-79 LBno02-77+83 DMde00-80+83 DMtr98-75 CMat94-80 CMen05-73+85 AMde96-82 AMen03-76+85 RWde02-80+85 RWbe06-67+84 STsn96-87 STde02-79+84 STpt02-74+80
+Messestadt Leipzig|Leipzig|Nordost|MES|#ffffff,#d5223a|93|52|47|21|2009|Elsterstadion|bull
+GKhu90-82 GKbe02-75+83 RBde98-80 RBde05-69+80 CBhu92-83 CBfr02-81+87 CBfr05-73+83 LBde98-82 DMat01-78+81 DMbe05-74+85 CMat97-80 CMde06-71+86 AMat99-80 RWbe03-79+85 RWci06-74+88 LWno05-78+88 STbr02-76+83 STdk05-73+84
+Neckar Stuttgart|Stuttgart|Südwest|NEC|#ffffff,#d8202c|92|66|60|19|1893|Neckarpark-Stadion|horse
+GKde96-81 GKde95-71 RBde00-76 RBfr00-75 CBde98-78 CBnl01-74 CBde06-70+83 CBfr99-77 LBde97-81 DMde01-84+88 DMde96-78 CMes05-70+82 AMma04-78+87 AMdk00-74 RWde01-79+83 LWde98-79 LWpt02-75+80 STde96-81 STba98-80 STdz04-73+82
+Breisgau Freiburg|Freiburg|Südwest|BRE|#c4161c,#161616|89|39|35|36|1904|Schwarzwaldstadion|eagle
+GKde02-78+85 GKde98-71 RBde92-76 RBde00-76 CBde94-80 CBat96-78 CBde03-71+78 LBde93-76 LBfr98-75 DMde96-78 DMde00-75 CMch05-74+85 RWde99-76 RWde02-72+77 LWit93-81 AMjp01-74+79 STde94-76 STat01-74 SThr03-74+81
+Rheinhessen Mainz|Mainz|Südwest|RHM|#c3141e,#ffffff|86|36|33|41|1905|Rebenstadion|wheel
+GKde94-78 GKde01-71 RBfr97-76 RBch93-75 CBde94-77 CBde93-74 CBno97-76 CBde98-74 LBat94-76 DMjp00-78+81 CMde96-81 CMjp01-72 AMde02-78+83 AMkr92-79 RWat03-71+78 STde05-71+81 STde01-74 STde03-69+76
+Weser Bremen|Bremen|Nord|WES|#13904f,#ffffff|87|46|42|25|1899|Stadion am Osterdeich|key
+GKde04-73+82 GKee02-76+82 RBjp00-77 CBat98-77 CBde98-76 CBde95-76 CBde07-64+80 LBng99-75 LBbe00-74 DMbe99-75 DMdk96-80 CMde93-75 CMco98-74 AMat00-79 RWbe04-74+82 LWat98-75 LWde00-74 STng00-78+82 STde04-66+76
+Niederrhein Mönchengladbach|Mönchengladbach|West|NRM|#ffffff,#157a45|87|58|54|30|1900|Niederrheinstadion|horse
+GKde97-78 GKde01-70 RBus02-76+81 CBch96-78 CBnl96-76 CBit05-70+80 LBde04-72+80 LBde03-75+81 DMde01-74 DMde98-75 CMde02-78+84 CMkr03-71+78 CMde97-76 AMat93-79 AMus02-75+80 RWfr96-78 LWde98-78 LWjp99-75 STde95-80 STba94-75
+Autostadt Wolfsburg|Wolfsburg|Nord|AUT|#65b32e,#ffffff|87|28|30|27|1945|Allerpark-Arena|wolf
+GKpl99-80 GKde93-72 RBde00-75 RBfr05-70+80 CBgr03-78+85 CBsk96-77 CBnl03-70+78 LBdk97-77 LBde04-72+79 DMde94-79 DMbr99-76 CMse99-76 CMhr98-78 AMdk92-78 RWdk99-77 RWat01-78+81 LWdk05-68+80 LWus03-72+78 STdz00-80+83 STdk99-78 STde05-69+80
+Fugger Augsburg|Augsburg|Bayern|FUG|#ffffff,#ba3733|84|32|31|36|1907|Lechfeld-Arena|pine
+GKde98-77 GKhr99-74 RBde95-74 CBde97-75 CBnl91-76 CBfr02-74+80 CBch98-74 LBgr95-76 DMhr97-77 DMxk97-74 CMfr01-74+78 CMde98-74 AMch02-75 AMde05-68+79 RWfr98-77 LWtn99-75 STfr98-73 STde97-74
+Köpenick Berlin|Berlin|Nordost|KÖP|#d4011d,#f3d03e|85|27|22|80|1966|Stadion am Forsthaus|bear
+GKdk92-81 GKde94-70 RBat87-74 RBat94-76 CBnl98-79 CBpt99-78 CBat03-76+81 LBch98-74 LBde04-73+80 DMde94-78 DMde04-71+80 CMhu99-75 AMkr99-75 RWde04-73+80 RWsc97-74 LWde96-73 STrs00-75
+Kiez Hamburg|Hamburg|Nord|KIE|#5b3a29,#ffffff|83|36|30|56|1910|Stadion am Heiligengeistfeld|anchor
+GKba95-79 GKde01-69 RBgr96-75 RBde02-71 CBde94-76 CBau98-77 CBee93-74 CBat01-73 LBde02-71+77 DMus00-74 DMau93-77 CMjp02-73+79 CMau99-72 AMlu97-74 RMen97-73 RWci02-70+78 LWfr98-74 STnl99-73
+Kraichgau Sinsheim|Sinsheim|Südwest|KRA|#1961b5,#ffffff|86|27|30|10|1899|Kraichgau-Arena|star
+GKde90-82 GKde93-73 RBcz92-76 RBfr00-74 CBcz00-76 CBtr00-76 CBxk03-73+80 CBng95-73 LBbr95-77 DMxk04-74+83 DMde95-77 CMch01-74 CMtr04-70+78 AMhr91-81 RWci06-70+85 STxk02-75+82 STde02-74+80 STcz02-76+81
+Brenztal Heidenheim|Heidenheim|Südwest|BRZ|#d3222a,#164194|79|16|15|38|1846|Albstadion|tower
+GKde01-75+80 GKde97-69 RBde98-73 RBde94-72 CBde94-76 CBde97-74 CBde00-73 LBde96-73 DMde99-74 DMde98-74 DMde02-70 CMde01-71 AMde05-69+80 RMde99-71 LWat96-72 STde99-74 STge94-74 STde94-71
+Domstadt Köln|Köln|West|DOM|#ffffff,#e2001a|86|58|50|16|1948|Stadion im Stadtwald|cathedral
+GKde95-78 GKde89-69 RBno00-73 CBde96-75 CBnl04-73+81 CBde93-73 CBtr00-73 LBdk02-73 DMde02-77+82 DMde01-73 CMis98-74 CMba01-72 AMde96-74 RWde02-73+78 RWde97-75 LWde06-72+87 LWpl02-75+80 STde98-75 STde93-75
+Hanseat Hamburg|Hamburg|Nord|HAN|#1f55a5,#ffffff|87|66|57|17|1887|Elbpark-Stadion|ship
+GKde92-76 GKil00-75 RBge01-74 CBhr07-75+89 CBde96-73 CBde97-75 LBch98-74 DMde00-72 DMar98-76 CMbe99-76 AMpt00-78 RWfr00-73 LWfr95-75 LWgh01-73 STde94-74 STdk94-76`,
+en: `Eastlands Manchester|Manchester|North|EAS|#6cabdd,#ffffff|98|66|53|0|1880|Eastlands Park|ship
+GKit99-89 GKen02-79+85 RBpt94-78 RBen04-79+87 CBpt97-89 CBhr02-85+88 CBuz04-79+87 CBnl95-83 CBen94-82 LBdz01-81+85 DMes96-90 DMes01-78+83 CMnl98-86 CMpt94-86 AMen00-87 AMfr03-82+88 AMno03-78+85 RWbr04-77+87 LWbe02-85+89 LWgh00-84+86 STno00-91+94 STeg99-84
+Merseyside Reds|Liverpool|North|MER|#c8102e,#f6eb61|97|72|61|0|1892|Stanley Park Road|eagle
+GKbr92-88 GKge00-83+88 RBnl00-83+85 RBen03-77+83 CBnl91-89 CBfr99-87 CBen97-80 CBit06-70+83 LBhu03-81+87 LBsc94-84 DMnl02-86+89 DMjp93-79 CMar98-87 CMhu00-85+87 CMen01-80 AMde03-88+92 RWeg92-89 RWit97-79 LWnl99-85 LWen08-69+88 STse99-87 STfr02-84+89
+Highbury London|London|South|HIG|#db0007,#ffffff|98|70|60|0|1886|Highbury Fields|rose
+GKes95-87 GKes94-78 RBen97-82 RBnl01-84+87 CBfr01-88+91 CBbr97-88 CBes04-77+84 CBec02-82+86 LBit02-81+86 LBen06-78+88 DMen99-88 DMes99-85+87 CMes96-83 AMno98-87 AMen98-84 AMen07-74+88 RWen01-88+91 RWen02-79+85 LWbr01-82+85 LWbe94-82 STse98-86 STde99-82 STbr97-79
+Fulham Road London|London|South|FRL|#034694,#ffffff|95|48|40|0|1905|Fulham Road Park|lion
+GKes97-82 GKdk02-76+82 RBfr03-79+86 RBen99-84 CBen97-80 CBfr03-78+84 CBen03-80+86 CBfr01-77 LBes98-85 LBnl05-74+85 DMec01-87+90 DMbe04-76+84 CMar01-85+88 AMen02-87+90 AMbr01-79+83 RWbr07-79+91 RWpt00-81 LWen04-77+86 LWar04-77+87 STbr01-82+86 STen03-76+84
+Trafford Manchester|Manchester|North|TRA|#da291c,#1b1b1b|95|88|74|0|1878|Trafford Lane|trident
+GKbe02-76+85 GKtr98-77 RBpt99-81 RBma97-80 CBnl99-84 CBar98-83 CBfr05-79+87 CBen93-80 LBen95-80 LBdk04-76+85 DMbr92-81 DMuy01-79+84 CMen05-79+87 AMpt94-88 AMen99-80 RWsn99-85 RWci02-80+86 LWbr99-84 STsi03-79+86 STnl01-77+82
+Tyneside Newcastle|Newcastle|North|TYN|#1b1b1b,#ffffff|92|60|52|0|1892|Castle Leazes|castle
+GKen92-82 GKen97-78 RBen98-82 RBen90-80 CBde01-79+82 CBnl00-81 CBch91-81 CBen92-80 LBen04-78+84 DMit00-86+88 CMbr97-87 CMbr96-82 CMen05-74+84 RWse06-73+83 RWen02-78+84 LWen01-84 LWen99-80 STde02-80+87 STci96-80
+Witton Birmingham|Birmingham|North|WIT|#670e36,#95bfe5|92|50|42|0|1874|Witton Lane|lion
+GKar92-86 GKnl90-75 RBpl97-82 RBse02-73+79 CBen97-84 CBes97-83 CBbe03-73+80 CBse93-79 LBfr93-81 LBnl97-78 DMfr99-83 DMbe97-85 CMsc94-82 CMbe01-83+85 AMen02-86+89 AMar96-81 RWen97-81 RWnl92-80 LWen06-70+80 STen95-85 STfr04-74+84
+Haringey London|London|South|HAR|#ffffff,#132257|92|72|62|0|1882|Haringey Lane|eagle
+GKit96-84 GKcz03-74+84 RBes99-83 RBen01-76 CBar98-87 CBnl01-85+88 CBat98-79 CBro02-79+84 LBit02-81+84 LBen02-77+82 DMpt95-80 DMse06-78+87 CMsn02-80+85 CMsn01-76+81 AMnl03-82+88 AMen96-83 AMse00-82 RWgh00-82+84 LWfr96-76 LWfr05-74+85 STen97-82 STbr97-80 STfr05-79+86
+Sussex Brighton|Brighton|South|SUS|#0057b8,#ffffff|87|37|32|0|1901|South Downs Stadium|eagle
+GKnl02-80+85 GKen94-73 RBnl96-77 RBnl05-74+84 CBnl00-81+84 CBen91-79 CBfr03-73+79 LBtr04-76+82 LBbe95-77 DMsn04-81+87 DMen02-75+80 CMen86-76 CMie05-75+83 AMdk04-76+86 AMfr98-78 RWsn04-79+86 LWjp97-82 LWbe05-68+80 STen91-80 STnl02-79+84 STgr06-68+82
+Trentside Nottingham|Nottingham|North|TRN|#dd0000,#ffffff|87|36|30|0|1865|Trentside Ground|tree
+GKbe92-83 GKbr97-75 RBci92-79 RBit04-74+83 CBrs01-84+86 CBbr96-83 CBbr02-76+82 LBwa01-81 LBua96-76 DMci98-79 DMbr01-80+83 CMen02-83+87 CMbr97-80 AMen00-85 AMen97-79 RWch02-81+86 RWfr02-77+82 LWen01-80 STbr97-78 STng05-73+82 STnz91-81
+Selhurst London|London|South|SEL|#1b458f,#c4122e|87|30|25|0|1905|Norwood Park|eagle
+GKen97-81 GKen93-79 RBco96-83 RBus99-73 CBen00-85 CBus00-81 CBfr97-81 CBen05-70+80 LBen99-82 LBau97-76 DMen04-80+87 DMco94-79 CMjp95-79 CMen95-76 AMes06-78+88 RWsn98-83 RWen99-73 STfr97-83 STen99-79
+Thameside Fulham|London|South|THA|#ffffff,#1b1b1b|84|32|28|0|1879|Bishops Road|wave
+GKde92-82 GKfr99-73 RBen02-73 RBbe95-78 CBen94-80 CBdk96-80 CBfr94-78 LBus97-83 LBes00-77 DMno95-79 DMpt95-80 CMnl98-77 AMen98-79 AMen05-71+81 RWen97-79 RWsc97-78 LWng96-82 LWbr99-78 STmx91-79 STbr01-77+82
+Kew London|London|South|KEW|#d20000,#ffffff|84|20|17|0|1889|Kew Lane|bee
+GKie01-79+83 GKgr97-73 RBen01-76+80 RBde00-77 CBen97-81 CBie00-79 CBgh97-78 LBen97-78 LBes96-73 DMen90-78 DMru02-77+83 CMdk95-80 CMde98-77 AMdk01-80+84 AMnl02-76+82 RWsn99-78 LWen99-83 LWen02-74+79 STbr01-80
+Dorset Bournemouth|Bournemouth|South|DOR|#da291c,#1b1b1b|84|13|11|0|1899|Dorset Court|tree
+GKrs99-79 GKen92-73 RBus98-78 RBen05-76+83 CBar97-81 CBfr05-74+85 CBse04-73+82 LBfr99-80 LBgh01-70 DMus99-82 DMsc99-79 CMen99-77 AMnl99-81 AMhu07-68+84 RWfr00-83+85 LWgh99-80 LWen01-77 STbr01-80+83 STtr97-78
+Stratford London|London|South|STR|#7a263a,#1bb1e7|85|72|62|0|1895|Stratford Marsh|bridge
+GKfr99-78 GKdk02-76+80 RBen97-81 RBen97-77 CBfr97-78 CBgr97-77 CBfr94-78 LBsn04-76+83 LBen95-73 DMen97-76 DMit95-75 CMpt05-77+84 CMcz95-78 CMen05-69+77 AMbr97-83 RWen96-83 LWnl99-79 STde93-77 STen90-75
+Black Country Wanderers|Wolverhampton|North|BCW|#fdb913,#231f20|82|36|32|0|1877|Waterloo Road|wolf
+GKpt93-81 GKen93-76 RBen98-73 RBit04-72+79 CBfr99-77 CBuy03-77+81 CBcz01-75 CBco04-72+81 LBes03-73+79 LBuy03-74+79 DMbr01-80 DMbr01-80+83 CMse99-73 CMfr96-75 AMpt05-72+82 RWco98-78 LWkr96-79 STno00-80+82 STng01-76
+Yorkshire Leeds|Leeds|North|YOR|#ffffff,#1d428a|84|43|37|0|1919|Beeston Park|rose
+GKbr98-80 GKse90-74 RBen01-75 RBen96-75 CBen96-76 CBsi01-75 CBen97-75 LBse91-75 LBdk02-74+78 DMwa98-76 DMde98-78 CMjp98-77 CMde96-78 CMfr99-77 AMus99-79 RWen01-73 LWit04-79+84 LWci99-73 STen97-78 STde94-75
+Merseyside Blues|Liverpool|North|MEB|#003399,#ffffff|87|60|52|0|1878|Mersey Docks Stadium|tower
+GKen94-84 GKen95-73 RBie88-73 RBen02-76+80 CBen93-82 CBen02-82+86 CBen92-79 LBua99-79 LBen03-70+76 DMsn89-80 DMen00-81+83 CMen98-81 AMen98-82 AMen95-84 RWsn02-82+84 LWen97-77 LWen05-73+82 STsn02-76+81 STbr02-75+80
+Lancashire Burnley|Burnley|North|LAB|#6c1d45,#99d6ea|81|25|21|0|1882|Calder Park|flame
+GKsk89-79 GKen97-74 RBen90-77 RBfr99-72 CBfr02-78+82 CBbe03-74+81 CBen02-73+79 LBnl99-75 LBen92-74 DMen99-74 DMfr01-72+77 CMbe03-75+81 CMen00-74 AMnl00-73 RWfr04-73+79 LWen99-75 LWdk97-75 STnl92-75 STbe96-73
+Wearside Sunderland|Sunderland|North|WEA|#eb172b,#ffffff|85|54|49|0|1879|Wearside Docks Stadium|ship
+GKnl02-80+84 GKen00-73 RBen02-75 RBfr02-76+80 CBnl96-78 CBen93-73 CBci04-75+82 LBci05-73+80 LBnl97-76 DMch92-84 DMsn04-80+85 CMfr05-76+85 CMsn06-73+82 AMfr97-79 RWma02-78+83 RWen05-73+81 LWfr05-72+83 LWci99-78 STnl02-77+81 STen00-72`,
+es: `Castellana Madrid|Madrid|Centro|CAS|#ffffff,#d9a520|99|95|83|0|1902|Castellana|crown
+GKbe92-89 GKua99-77 RBen98-86 RBes92-81 CBbr98-85 CBes05-82+88 CBde93-83 CBat92-81 LBes03-81+86 LBfr95-79 DMfr00-86+88 DMfr02-82+87 CMuy98-88 CMen03-90+93 AMtr05-83+91 AMma99-81 AMar07-77+89 RWbr01-85 LWbr00-90+92 LWbr01-83+86 STfr98-91+94 STes04-75+83 STbr06-79+89
+Condal Barcelona|Barcelona|Este|CON|#a50044,#004d98|98|85|75|0|1899|Les Corts Nou|sun
+GKes01-85+88 GKpl90-81 RBfr98-85 RBes03-80+84 CBes07-83+90 CBes01-82+84 CBdk96-80 CBuy99-82 LBes03-83+88 DMnl97-87 DMes03-78+84 DMes07-73+85 CMes02-89+93 CMes04-83+90 AMes98-85 AMes03-82+86 RWes07-90+95 RWse05-73+85 LWbr96-89 LWen97-82 STpl88-87 STes00-85
+Manzanares Madrid|Madrid|Centro|MAN|#cb3524,#ffffff|94|70|70|0|1903|Manzanares Park|bear
+GKsi93-88 GKar90-77 RBar98-80 RBes95-83 CBes96-83 CBsk99-83 CBuy95-82 CBfr99-81 LBit97-78 LBar98-77 DMus02-80+83 DMes92-80 CMes03-83+88 CMar04-77+86 CMfr93-79 AMes02-83+87 RWar03-79+85 LWar04-76+86 LWes98-84 STar00-87+89 STno95-85 STfr91-85
+Ría Bilbao|Bilbao|Norte|RÍA|#ee2523,#ffffff|89|58|53|0|1898|La Ría|tree
+GKes97-86 GKes01-76+80 RBes96-79 RBes01-76+80 CBes99-85 CBfr94-81 CBes01-81+84 LBes90-78 LBes03-76+82 DMes98-79 DMes00-79 CMes03-77+84 CMes01-79+81 AMes00-83+85 AMes97-81 RWgh94-85 LWes02-87+91 LWes98-82 STes93-80 STma97-76
+Plana Villarreal|Villarreal|Este|PLA|#ffe667,#005187|89|24|23|0|1923|Estadio de la Plana|wave
+GKbr99-80 GKes98-77 RBes98-77 RBes06-72+81 CBar00-80+82 CBes06-73+84 CBes00-78+82 CBpt01-79 LBes00-79 LBuy00-74 DMsn00-83+84 DMsn93-82 CMes94-81 CMes03-80+84 AMes95-82 RWci00-83+85 RWca99-79 LWes96-81 STes92-81 STge00-81+84 STes01-76+81
+Heliópolis Sevilla|Sevilla|Sur|HEL|#0bb363,#ffffff|87|60|60|0|1907|Heliópolis|palm
+GKes95-79 GKes96-79 RBes93-77 RBes00-76 CBes97-79 CBar99-76 CBes93-78 CBbr01-74+80 LBes04-76+82 DMma96-81 DMes03-77+82 CMes04-73+82 CMuy95-81 AMes92-85 AMar96-81 RWbr00-83+84 RWma98-76 LWma01-80+82 STco99-81 STes99-74
+Donostia San Sebastián|San Sebastián|Norte|DON|#0067b1,#ffffff|86|40|39|0|1909|Donostia Berri|crown
+GKes95-83 GKes98-73 RBes97-77 RBco02-76+81 CBes98-79 CBhr02-77+82 CBes06-73+83 LBes00-77 LBes03-71+79 DMes02-77+82 CMes02-80+84 CMes97-80 CMru03-76+82 AMes97-81 RWjp01-83+85 LWpt97-77 LWes97-79 LWes01-81+84 STes97-83 STis04-76+83 STes01-76
+Nervión Sevilla|Sevilla|Sur|NEV|#ffffff,#d8061c|84|44|43|0|1890|Nervión|tower
+GKgr99-79 GKno00-74 RBes03-77+84 RBes01-73+78 CBes05-75+81 CBfr98-76 CBbr99-77 CBch95-74 LBch97-75 LBes03-72+78 DMfr99-78 DMrs96-77 CMch97-79 CMes02-75+79 AMbe03-72+78 RWch02-74+80 LWch90-79 LWng97-79 STes03-77+82 STng01-79
+Rías Vigo|Vigo|Norte|RVI|#8ac3ee,#ffffff|84|26|25|0|1923|Estadio das Rías|star
+GKro00-77+82 GKes94-74 RBes02-81+86 RBes98-75 CBes01-76+80 CBse98-76 CBes90-76 LBes97-75 LBes05-70+79 DMes04-73+80 DMes04-74+81 CMro02-75+80 CMes97-75 AMes99-76 RWes02-79+82 LWes03-78+82 LWse04-77+83 STes87-82 STes96-79 STes98-79
+Turia Valencia|Valencia|Este|TUR|#ffffff,#ee7a00|84|52|49|0|1919|Vieja Turia|eagle
+GKmk97-79 GKes90-75 RBes03-74+79 RBfr97-76 CBes03-76+84 CBar97-76 CBes00-75 LBes95-80 DMes99-78 DMsn98-76 CMes02-77+81 AMes06-71+80 AMpt00-78 RWes02-78+81 LWes00-78 LWbe97-75 STes96-79 STnl97-78 STfr96-72
+Navarra Pamplona|Pamplona|Norte|NAV|#d91a21,#0a346f|83|25|23|0|1920|Estadio Navarra|bull
+GKes97-80 GKes96-75 RBes05-70+80 RBes97-74 CBes97-78 CBfr95-75 CBes01-76+80 LBes97-75 LBes97-76 DMes96-78 CMes99-79 CMes93-76 CMes94-74 AMes97-79 RWes99-74 RWes00-75 LWes03-73+79 LWes95-73 SThr91-82 STes98-75
+Vallecas Madrid|Madrid|Centro|VAL|#ffffff,#e53027|82|16|14|0|1924|Barrio de Vallecas|bolt
+GKar98-80 GKes99-72 RBro98-78 RBes02-74+79 CBfr95-78 CBes00-75 CBes96-74 LBes97-77 LBes98-75 DMsn95-76 DMes97-76 CMes99-76 CMuy94-75 AMes93-81 AMes98-74 RWes98-79 LWes96-79 STes94-77 STes02-73
+Balear Palma|Palma|Este|BAL|#e20613,#1b1b1b|82|23|23|0|1916|Estadi Balear|ship
+GKes93-80 GKes91-74 RBes03-75+80 RBes98-73 CBes98-78 CBsk94-76 CBco98-75 LBes97-77 LBes96-74 DMes96-77 DMpt99-76 CMes94-77 AMes92-78 AMes06-72+83 RWjp01-74 RWes05-70+78 LWes05-71+80 LWgh00-73 STxk94-81 STes01-73
+Sur Getafe|Getafe|Centro|SGE|#005999,#ffffff|80|13|17|0|1983|Estadio del Sur|bolt
+GKes92-81 GKcz95-70 RBes98-74 RBes95-73 CBci01-75 CBuy97-76 CBes92-75 LBes97-75 DMfr00-73 DMes99-77 CMes98-76 CMes96-75 AMes00-73 RWng99-73 LWma00-73 STes03-75+80 STes00-74 STuy98-74
+Cornellà Barcelona|Barcelona|Este|COR|#007fc8,#ffffff|82|33|40|0|1900|Estadi del Baix|eagle
+GKrs96-79 GKes96-74 RBma00-79 RBes95-73 CBes93-76 CBuy91-76 CBes99-74 LBes01-78+80 DMes00-76 DMes03-76+82 CMes98-76 CMes93-75 AMes99-75 RWes99-76 RWes98-74 LWes90-75 LWes02-75+80 STes96-76 STes01-76
+Ter Girona|Girona|Este|TER|#cd2534,#ffffff|83|13|14|0|1930|Estadi del Ter|wave
+GKar91-80 GKes91-79 RBes97-76 RBes99-74 CBnl90-77 CBes01-78+82 CBfr05-75+83 LBes98-77 LBbr01-76 DMbe99-77 CMes96-77 CMes00-78+80 CMes01-72 AMnl97-77 RWes90-73 RWma99-73 LWes04-79+83 STua97-78 STuy86-74
+Álava Vitoria|Vitoria|Norte|ÁLA|#0761af,#ffffff|80|18|20|0|1921|Estadio Zaldi|wolf
+GKes93-79 GKes96-71 RBes94-75 CBar97-75 CBes96-76 CBma98-75 CBes03-72+77 LBes01-73 LBes04-70+77 DMes93-77 DMuy97-74 CMes99-76 CMes94-76 AMes97-75 AMar02-71 RWes00-75 LWes01-74 LWes98-76 STes93-74 STes99-73
+Palmeral Elche|Elche|Este|PAL|#05642c,#ffffff|79|28|31|0|1923|Estadio del Palmeral|palm
+GKes97-74 GKar96-73 RBes01-73 RBes98-72 CBat97-77 CBes98-73 CBes99-74 LBes95-72 LBes99-74 DMes94-75 DMes03-70 CMes02-74+79 CMes92-74 CMsn94-73 AMes00-74 RWes99-74 LWes01-73 STes97-74 STpt02-72+78 STar96-72
+Asturias Oviedo|Oviedo|Norte|AST|#0053a0,#ffffff|79|25|30|0|1926|Estadio Buenavista|cross
+GKes99-76 GKro96-73 RBes97-73 RBes94-72 CBco99-75 CBes91-74 CBes01-75 LBes95-73 LBes97-71 DMes97-72 DMfr99-73 CMbe97-74 CMes84-76 AMes03-71+77 RWfr01-76 LWci01-73 LWes99-73 STco93-75 STuy94-73
+Orriols Valencia|Valencia|Este|ORR|#a3123b,#003f8b|79|22|26|0|1909|Estadio Orriols|leaf
+GKau02-76+81 GKes90-72 RBes93-73 RBes99-73 CBes05-72+79 CBfr00-74 CBes94-73 LBes99-72 DMes00-72 DMes95-72 CMes98-73 CMes02-73+77 AMes00-73 RWes03-73+78 LWes99-75 LWes90-73 STes94-74 STng05-74+82 `,
+it: `Naviglio Milano|Milano|Nord|NAV|#0068a8,#1b1b1b|97|85|76|0|1908|Stadio dei Navigli|bolt
+GKch88-86 GKes97-78 RBnl96-84 RBbr04-75+82 CBit99-90 CBnl92-83 CBde95-82 CBfr96-84 CBit88-80 LBit97-87 LBbr04-79+85 DMtr94-86 DMfr03-77+83 CMit97-87 CMit00-84 CMhr03-77+85 CMam89-82 CMpl94-79 AMbr02-76 STar97-88 STfr98-86 STit05-75+86 STci01-75+81
+Lombardia Milano|Milano|Nord|LOM|#fb090b,#1b1b1b|94|82|76|0|1899|Stadio Lombardo|flame
+GKfr95-87 GKit89-70 RBch01-76+82 RBfr04-72+78 CBde96-77 CBen97-83 CBrs97-81 CBit00-81 CBit05-74+82 LBec05-73+82 LBit97-76 DMit98-81 DMhr85-85 CMfr95-83 CMfr01-82 CMfr98-79 AMen96-79 RWus98-86 RWbe99-79 LWpt99-85 STmx01-81+84 STfr97-84
+Piemonte Torino|Torino|Nord|PIE|#1b1b1b,#ffffff|94|45|41|0|1897|Stadio delle Alpi Nuove|bull
+GKit97-82 GKit97-76 RBfr99-81 RBpt03-76+82 RBbr98-76 CBbr97-88 CBit95-80 CBfr97-82 CBit03-75+82 LBit00-82+84 LBtr98-81 DMit98-83 DMfr01-84+86 CMnl98-82 CMus98-82 CMbr98-79 AMtr05-80+90 RWpt02-80+84 LWbr97-80 STrs00-83 STca00-83 STfr97-81
+Vesuvio Napoli|Napoli|Sud|VES|#12a0d7,#ffffff|94|60|55|0|1926|Stadio del Golfo|mountain
+GKit97-81 GKrs97-82 RBit93-86 RBit98-76 CBxk94-84 CBit99-86 CBbr97-82 CBnl97-78 LBuy97-79 LBit97-80 DMsk94-83 DMit00-78 CMcm95-85 CMsc96-86 CMbe91-86 AMit97-79 RWit94-83 RWbr94-83 LWbr00-83 LWmk99-78 STbe93-83 STdk03-80+86 STit00-77+80
+Tevere Roma|Roma|Centro|TEV|#8e1f2f,#f0bc42|91|74|70|0|1927|Stadio del Tevere|wolf
+GKbe99-87 RBtr97-80 RBbr02-78+82 CBit96-85 CBci99-82 CBes04-75+80 CBpl06-72+82 LBes00-78+81 LBgr05-74+81 DMit92-81 DMci94-77 CMfr01-83+86 CMma02-78 AMit96-78 AMar03-80+85 RWar93-85 RWen97-78 LWfr98-76 LWen99-80 STua97-80 STie04-76+84
+Aquila Roma|Roma|Centro|AQU|#87d8f7,#ffffff|88|50|70|0|1900|Stadio dell'Aquila|eagle
+GKit94-81 GKgr93-76 RBit93-76 RBrs98-75 CBes97-79 CBit88-82 CBes01-81+85 LBpt00-81 DMuy95-78 DMfr99-81 CMse99-76 CMfr00-76 CMit95-81 AMfr99-79 RWtr02-76 RWit95-80 LWit95-81 LWdk99-77 STar98-79 STnl04-73+80
+Orobica Bergamo|Bergamo|Nord|ORO|#1e71b8,#1b1b1b|92|25|25|0|1907|Stadio Orobico|crown
+GKit00-84+86 GKit93-73 RBit00-79 RBit04-77+84 CBse94-79 CBbe98-80 CBit03-78+84 CBit04-76+83 LBit99-79 LBdz02-74+79 DMnl91-80 DMbr99-85 CMhr02-81+84 CMhr00-79 AMbe01-83 AMhr02-79+83 RWbe99-80 LWng97-85 LWit97-76 STit99-79 STci02-79+83
+Due Torri Bologna|Bologna|Centro|DTB|#1a2f48,#a21c26|89|30|36|0|1909|Stadio dei Portici|tower
+GKpl91-80 GKit93-76 RBit95-77 RBit96-76 CBit93-78 CBit96-77 LBes91-78 LBgr02-75+79 DMch91-81 DMit95-78 CMsc99-81 CMhr02-76 CMit04-76+83 AMdk02-77+82 AMit98-80 RWit97-85 RWit98-77 STar02-81+85 STnl96-78 STit90-76
+Giglio Firenze|Firenze|Centro|GIG|#4f2d86,#ffffff|88|22|38|0|1926|Stadio del Giglio|lily
+GKes90-85 GKit00-74 RBbr98-80 CBit06-76+85 CBit99-77 LBit03-77 LBit96-79 DMit97-78 DMit94-78 CMch97-78 STit00-85+87 STit94-77
+Lario Como|Como|Nord|LAR|#0f4c9b,#ffffff|89|11|14|0|1907|Stadio del Lago|ship
+GKfr99-81 GKit98-70 CBbr05-75+82 CBde96-78 LBes03-79+84 DMhr03-77 CMes03-78 CMfr03-80 AMar04-84+90 AMes05-76+85 RWde03-76+82 LWes05-78+86 LWes04-77+82 STgr05-76+84 STes92-79
+Lanterna Genova|Genova|Nord|LAN|#ad1919,#002147|83|32|33|0|1893|Stadio della Lanterna|lighthouse
+GKit95-76 RBno98-73 CBmx97-77 CBno01-77+81 LBes96-77 DMit98-78 DMdk91-73 STpt98-75 STit01-78
+Friuli Udine|Udine|Nord|FRI|#1b1b1b,#ffffff|83|22|25|0|1896|Stadio Friulano|eagle
+ CBdk98-77 CBfr03-78+84 CBfr99-78 LBnl95-75 DMdk95-79 DMsi94-78 AMde03-75 AMit00-79 STit01-77 STfr99-79
+Mole Torino|Torino|Nord|MOL|#8a1e03,#ffffff|83|24|28|0|1906|Stadio della Mole|bull
+ RBno92-75 CBcl90-75 AMhr97-79 AMfr00-78 STco91-79 STar95-78
+Ducato Parma|Parma|Centro|DUC|#ffffff,#f6c61c|80|18|22|0|1913|Stadio Ducale|cross
+GKjp02-79+84 AMbr99-74
+Sardegna Cagliari|Cagliari|Sud|SAR|#a5203a,#0a2a5c|80|16|16|0|1920|Stadio Sardo|cross
+GKit04-77+84 CBit92-75 CBco94-77 CBuy95-74 LBfr03-73+78 RBit02-77+84 RBit98-73 DMit02-76+81 CMit97-74 CMfr02-74 AMit92-75 LWit99-77 STtr05-73+83 STit95-75 STit92-74
+Arena Verona|Verona|Nord|AVE|#ffd500,#003b7c|79|25|31|0|1903|Stadio dell'Arena|tower
+GKit97-77 RBbr01-72 CBar02-74 CBsi98-74 CBsn03-73+79 LBar96-72 LBsn03-72 CMfr01-74 CMsn03-72 DMma00-73 CMfr97-74 STbr04-74+80 STng05-75+83 STfr99-72
+Salento Lecce|Lecce|Sud|SAL|#ffed00,#e30613|79|26|31|0|1908|Stadio Salento|sun
+GKit95-79 CBci04-74+80 CBde03-72+77 CBfr01-73+78 LBfr99-74 RBpt00-72 RBbr97-72 CMfr01-75+79 CMis01-73 DMbe03-73+78 AMma04-73+79 RWes99-74 LWsn03-72+77 LWza01-73 STit01-73 STal00-71
+Secchia Sassuolo|Sassuolo|Centro|SEC|#00a752,#1b1b1b|82|14|22|0|1920|Stadio della Secchia|leaf
+GKit96-76 GKfr02-75+82 CBcl94-74 CBal99-76 CBit96-74 LBit97-73 RBen02-73 RBat93-73 DMse95-76 CMno00-79 CMfr03-76+81 CMfr01-73 RWit94-82 LWfr03-80+83 LWfr00-74 STit99-78 STit97-71
+Torre Pisa|Pisa|Centro|TPI|#00256c,#1b1b1b|77|11|12|0|1909|Stadio della Torre|tower
+GKit97-75 CBco01-72 CBit97-72 CBar98-74 CBch96-74 LBit97-72 RBma99-73 RBse02-71 DMit01-74 CMma04-74+80 CMit97-73 AMit97-73 STit98-74 STng98-74 STfr97-73
+Torrazzo Cremona|Cremona|Nord|TCR|#e2001a,#a4a5a8|78|14|16|0|1903|Stadio Torrazzo|tower
+GKit92-76 CBsn94-74 CBit96-74 CBar97-74 LBit96-73 RBfr01-73+79 DMit00-72 CMfr97-74 CMfr99-73 CMit02-73+78 AMgh91-73 RBit97-73 LWfr97-71 STen87-77 STit98-77 STit92-74`,
+fr: `Seine Paris|Paris|Nord|SEI|#0a2a5b,#d8202c|99|62|48|0|1970|Parc de la Seine|ship
+GKru99-83+87 GKfr01-83+86 RBma98-91 RBfr06-72+84 CBbr94-87 CBec01-87+90 CBua02-81+86 CBfr96-82 CBfr05-73+84 LBpt02-89+92 LBfr96-81 DMpt00-91 DMfr06-80+88 CMpt04-88+92 CMes96-85 CMkr01-82 AMfr08-68+87 RWfr97-91 RWfr05-87+93 LWge01-87+89 LWfr02-83+87 STpt01-81+84
+Rocher Monaco|Monaco|Sud|ROM|#e63031,#ffffff|88|9|16|0|1924|Stade du Rocher|crown
+GKch90-79 GKfr01-79 RBbr00-81+83 RBbe05-73+81 CBen98-77 CBde95-81 CBsn03-76+82 CBfr98-79 LBbr02-78+82 LBfr06-70+79 DMch92-81 DMfr93-80 CMfr04-75+82 CMsn05-79+85 AMru96-81 AMfr02-83+86 LWjp95-80 LWes02-80+83 STus01-79+83 STch97-79 STdk02-76+80
+Vieux-Port Marseille|Marseille|Sud|VIE|#2faee0,#ffffff|91|72|67|0|1899|Stade du Vieux-Port|anchor
+GKar92-82 RBfr97-76 CBfr95-83 CBar97-82 CBma96-81 CBar98-83 LBit94-76 LBbr01-76 DMdk95-84 DMfr99-78 CMfr02-80 RWen01-86+89 RWma07-68+82 LWbr97-80 STfr93-80
+Rhône Lyon|Lyon|Est|RHÔ|#ffffff,#14387f|88|58|59|0|1950|Stade du Rhône|lion
+GKsk96-82 GKfr88-73 RBen99-79 CBsn98-81 LBar91-78 DMus00-80 CMfr98-82 AMcz02-80+85 LWpt99-79 LWbe00-79 STbr06-79+89
+Flandre Lille|Lille|Nord|FLA|#e01e13,#20325f|88|47|50|0|1944|Stade des Flandres|wolf
+GKtr02-77+83 RBbe91-79 CBfr98-80 CBbr97-81 LBfr99-77 DMfr04-77+84 DMfr91-78 DMfr06-78+88 AMis03-81+85 STfr86-82 STbe02-77+81
+Riviera Nice|Nice|Sud|RIV|#c8102e,#1b1b1b|86|24|36|0|1904|Stade de la Riviera|eagle
+GKsn99-77 RBfr99-80 CBbr84-74 LBfr97-76 CMfr00-77 LWfr00-80 STng98-79
+Artois Lens|Lens|Nord|ART|#ffe400,#ec1c24|86|42|38|0|1906|Stade des Mineurs|flame
+GKfr98-79 RBfr98-77 CBfr97-77 CBfr94-78 DMfr93-80 DMml00-80 CMfr92-80 AMfr93-80 LWfr02-77 STfr98-80 STfr00-78+81
+Armorique Rennes|Rennes|Ouest|ARR|#e2001a,#1b1b1b|86|30|29|0|1901|Stade d'Armorique|lily
+GKfr02-78+83 GKfr97-79 RBpl98-78 CBfr06-79+88 CMfr00-79 LWfr02-75 STfr02-78+83 STch98-79
+Alsace Strasbourg|Strasbourg|Est|ALS|#009fe3,#ffffff|86|30|32|0|1906|Stade d'Alsace|eagle
+GKbe05-77+86 CBfr05-74+82 CBsn05-75+83 LBen05-76+83 DMar06-78+87 AMpr05-81+88 STar02-80+83 STnl05-78+87
+Garonne Toulouse|Toulouse|Sud|GAR|#5b2b82,#ffffff|82|27|33|0|1970|Stade de la Garonne|cross
+GKfr99-78 CBus01-78 RWno02-79+82
+Loire Nantes|Nantes|Ouest|LON|#fcd405,#00843d|82|31|35|0|1943|Stade de la Loire|ship
+GKpt88-77 STeg97-76
+Iroise Brest|Brest|Ouest|IRO|#ed1c24,#ffffff|82|15|15|0|1950|Stade de l'Iroise|lighthouse
+ CBfr94-77 AMfr92-79 LWfr97-77 LWfr94-78 STfr92-79
+Bourgogne Auxerre|Auxerre|Est|BOA|#ffffff,#0056a4|80|18|18|0|1905|Stade de Bourgogne|leaf
+ LBgh92-73 LWfr98-76 STci98-76 STml98-77
+Anjou Angers|Angers|Ouest|ANJ|#1b1b1b,#ffffff|78|13|18|0|1919|Stade d'Anjou|castle
+GKfr86-75 CBsn94-74 CMfr95-75
+Estuaire Le Havre|Le Havre|Nord|EST|#79bde8,#14284b|79|22|25|0|1872|Stade de l'Estuaire|wave
+
+Morbihan Lorient|Lorient|Ouest|MOR|#f47920,#1b1b1b|80|16|18|0|1926|Stade du Morbihan|fish
+GKch96-76 DMfr90-76
+Moselle Metz|Metz|Est|MOS|#6e0f12,#ffffff|77|22|28|0|1932|Stade de la Moselle|flame
+
+Charléty Paris|Paris|Nord|CHA|#0c2b52,#4bb3e6|81|15|20|0|1969|Stade du Boulevard|tower
+GKde92-81 AMfr00-77 LWci00-76 STnl92-75`
+};
+
+/* names of well-known real players that the name lists could put together by chance: never used */
+const REAL_STARS = new Set("Luis Díaz,Lautaro Martínez,Cole Palmer,Bruno Fernandes,Julián Álvarez,João Neves,Nuno Mendes,Julian Brandt,Robin Koch,Kevin Müller,Luke Shaw,Lucas Hernández,Ferran Torres,Mario Gómez,Timo Werner,Jonas Hofmann,Aleksandar Pavlović,Silvan Widmer,Lorenzo Pellegrini,Gianluca Mancini,Paolo Rossi,Samuele Ricci,Lorenzo Colombo,Marco Rossi,Sergio Ramos,Fernando Torres,Gonzalo García,Raúl García,Pau Torres,Nacho Fernández,Gerard Martín,Gerard Moreno,Dani García,Diego López,Borja Iglesias,Hugo Álvarez,Lisandro Martínez,Enzo Fernández,Cristian Romero,Nicolás González,James Rodríguez,Luis Suárez,Ronald Araújo,Raúl Jiménez,Edson Álvarez,Jhon Arias,Daniel Muñoz,Moisés Caicedo,Jefferson Lerma,João Gomes,Pedro Gonçalves,Bernardo Silva,Thiago Silva,Rúben Dias,Rúben Neves,Diogo Costa,Matheus Cunha,Matheus Nunes,André Silva,Gonçalo Ramos,Lucas Chevalier,Kyle Walker,Ben White,Ben Davies,Ben Johnson,Lewis Hall,Lewis Cook,Lewis Hamilton,Adam Smith,Harry Wilson,Tom King,Conor Bradley,Conor Gallagher,Nathan Collins,Jordan James,Tyler Adams,Callum Wilson,Luuk de Jong,Emil Forsberg,Christian Eriksen,Andreas Christensen,Piotr Zieliński,Hiroki Ito,Kang-in Lee,Min-jae Kim,Jae-sung Lee".split(","));
+const realOn = (cfg, id) => cfg.real !== false && !!REAL_LEAGUES[id] && cfg.startYear >= REAL_YEARS[0] && cfg.startYear <= REAL_YEARS[1];
+function realClubs(id) {
+  const L = REAL_LEAGUES[id].split("\n"), out = [];
+  for (let i = 0; i + 1 < L.length; i += 2) {
+    const [name, city, group, short, col, rep, fans, cap, standing, founded, stadium, emblem] = L[i].split("|");
+    out.push({ name, city, group, short, colors: col.split(","), rep: +rep, fans: +fans * 1000, cap: +cap * 1000, standing: +standing / 100, founded: +founded, stadium, emblem, squad: L[i + 1].trim().split(/\s+/).map(t => /^([A-Z]{2})([a-z]{2})(\d\d)-(\d\d)(?:\+(\d\d))?$/.exec(t)).filter(Boolean).map(m => ({ pos: m[1], nat: m[2], y: +m[3] + (+m[3] > 50 ? 1900 : 2000), ovr: +m[4], pot: +(m[5] || m[4]) })) });
+  }
+  return out;
+}
+/* always the same invented name for the same player, so the cast becomes familiar from game to game */
+function castName(nat, key, used) {
+  const code = (NATIONALITIES[nat] || {}).pool || nat;
+  for (let t = 0; ; t++) { const h = s => hashStr(key + s + t), pool = code === "be" ? NAME_POOLS[h("b") % 5 < 3 ? "nl" : "fr"] : NAME_POOLS[code] || NAME_POOLS.en; const n = [pool.first[h("f") % pool.first.length], pool.last[h("l") % pool.last.length]]; if ((!used.has(n[1]) && !REAL_STARS.has(n[0] + " " + n[1])) || t > 60) { used.add(n[1]); return n; } }
+}
+/* the squad of a modelled club; positions that are missing are filled at the club's own level */
+function realSquad(c, spec, nationId, tmpl, home) {
+  const used = new Set(), have = {}, S = G.cal.season, mean = (spec.squad.reduce((s, x) => s + x.ovr, 0) + (42 + spec.rep * .42) * 6) / (spec.squad.length + 6);
+  spec.squad.forEach((x, i) => {
+    const nat = NATIONALITIES[x.nat] ? x.nat : home, a = clamp(2026 - x.y, 17, 41); have[x.pos] = (have[x.pos] || 0) + 1;
+    const p = makePlayer({ pos: x.pos, age: a, ovr: x.ovr, pot: Math.max(x.ovr, x.pot), nat, clubId: c.id, squad: "first", rep: c.rep, name: castName(nat, spec.name + i, used) });
+    fitOvr(p, x.ovr); p.pot = Math.max(p.ovr, x.pot); p.lastOvr = p.sOvr = p.peak = p.ovr; p.value = valueTarget(p);
+  });
+  const want = 24, near = { RM: "RW", LM: "LW", AM: "CM", RW: "RM", LW: "LM", DM: "CM", CM: "DM" }; let n = spec.squad.length;
+  for (const pos of tmpl) { if (have[pos] > 0) { have[pos]--; continue; } if (have[near[pos]] > 1) { have[near[pos]]--; continue; } if (n >= want) continue; n++;
+    const a = clamp(Math.round(gauss(25, 4)), 18, 34), o = clamp(Math.round(mean - 3 + gauss(0, 3)), 45, 84), nat = chance(.5) ? home : wpick(FOREIGN_MIX[nationId] || { de: 1 });
+    makePlayer({ pos, age: a, ovr: o, pot: a < 24 ? o + rnd(2, 9) : o, nat: NATIONALITIES[nat] ? nat : home, clubId: c.id, squad: "first", rep: c.rep }); }
+}
+function fitOvr(p, want) { const keys = Object.keys(POS_WEIGHTS[p.pos]); for (let t = 0; t < 12 && refreshOvr(p) !== want; t++) { const d = want - p.ovr; for (const k of keys) p.a[k] = clamp(p.a[k] + d, 1, 99); } return p.ovr; }
+/* wages must fit what the club really earns in the game's economy */
+function fitWages(c) { const ps = clubPlayers(c.id).filter(p => p.con), bill = ps.reduce((s, p) => s + p.con.wage, 0) * 52, max = estRevenue(c) * .62; if (bill > max) for (const p of ps) p.con.wage = niceRound(p.con.wage * max / bill); }
+
 /* ---------- World creation ---------- */
 function defaultWorldConfig(nationIds, tiersCount) {
   return {
@@ -3476,6 +3721,9 @@ function createWorld(cfg) {
     }
     allSlots.sort((a, b) => b.size - a.size);
     const usedShort = new Set();
+    const modelled = realOn(cfg, nc.id) ? realClubs(nc.id).sort((a, b) => b.rep - a.rep).slice(0, nc.tiers[0].size) : [];
+    for (const m of modelled) { let i = allSlots.findIndex(x => x.city === m.city && !x.second); if (i < 0) i = allSlots.findIndex(x => x.city === m.city); if (i >= 0) allSlots.splice(i, 1); usedNames.add(m.name); usedShort.add(m.short); }
+    const lift = nc.tiers[0].rep - ((NATIONS[nc.id].tiers[0] || {}).rep || nc.tiers[0].rep);
     nc.tiers.forEach((t, ti) => {
       const tier = { name: t.name, rep: t.rep, regional: !!t.regional, promo: t.promo, releg: 0, divisions: [], fmt: t.fmt || null };
       nat.tiers.push(tier);
@@ -3483,6 +3731,8 @@ function createWorld(cfg) {
       const divs = t.regional && ti > 0 ? (t.groups || Object.keys(nation.groups)).filter(g => nation.groups[g]).map(g => makeDiv(t.name + " " + g, g)) : [makeDiv(t.name, null)];
       for (const d of divs) {
         for (let k = 0; k < t.size; k++) {
+          const m = ti === 0 && modelled[k];
+          if (m) { d.clubIds.push(makeClub(nation, nat, d, { city: m.city, group: m.group, size: .6, spec: { ...m, rep: clamp(m.rep + lift, 5, 99), squad: m.squad.map(x => ({ ...x, ovr: clamp(Math.round(x.ovr + lift * .42), 30, 95), pot: clamp(Math.round(x.pot + lift * .42), 30, 96) })) } }, usedNames, usedShort, ti, { name: m.name, short: m.short, colors: m.colors }).id); continue; }
           let idx = d.group ? allSlots.findIndex(s => s.group === d.group) : 0;
           let slot;
           if (idx >= 0 && allSlots.length) slot = allSlots.splice(idx, 1)[0];
@@ -3515,7 +3765,7 @@ function createWorld(cfg) {
   }
   seedFamilies(); G.meta.famV = 1; setupReferees();
   // season setup
-  for (const c of Object.values(G.clubs)) { setBudgets(c, true); setObjectives(c); }
+  for (const c of Object.values(G.clubs)) { if (c.seed) fitWages(c); setBudgets(c, true); setObjectives(c); }
   buildSeasonSchedule();
   for (const c of Object.values(G.clubs)) generateSponsorOffers(c);
   assignRefs(G.cal.date);
@@ -3615,8 +3865,9 @@ function createWomenLeagues(nation, nat, nc, usedNames, usedShort) {
 }
 function makeClub(nation, nat, div, slot, usedNames, usedShort, tierIndex, o = {}) {
   const tierRep = div.rep;
-  const rep = clamp(Math.round(tierRep + (slot.size - .5) * 14 + gauss(0, 4)), 5, 99);
-  const fans = Math.round(400 * Math.pow(1.075, rep - 30) * (0.6 + clamp(slot.size, 0, 1)) / 10) * 10;
+  const spec = slot.spec;
+  const rep = spec ? spec.rep : clamp(Math.round(tierRep + (slot.size - .5) * 14 + gauss(0, 4)), 5, 99);
+  const fans = spec ? spec.fans : Math.round(400 * Math.pow(1.075, rep - 30) * (0.6 + clamp(slot.size, 0, 1)) / 10) * 10;
   const home = nation.region ? (slot.home || (nation.cityNat && nation.cityNat[slot.city]) || pnat(nation.id)) : nation.id;
   const hn = nation.region ? regionNamer(nation, home) : nation;
   const name = o.name || clubNameFor(hn, slot.city, usedNames, slot.second);
@@ -3634,20 +3885,22 @@ function makeClub(nation, nat, div, slot, usedNames, usedShort, tierIndex, o = {
     prestige: rep
   };
   if (nation.region) c.home = home;
+  if (spec) { c.founded = spec.founded; c.emblem = spec.emblem; c.seed = spec.name; }
   if (o.g === "f") c.g = "f"; if (o.parent) { c.parent = o.parent; G.clubs[o.parent].women = c.id; }
   G.clubs[c.id] = c;
   // stadium
-  const cap = Math.max(800, Math.round(fans * rndf(.95, 1.35) / 100) * 100);
-  const standShare = tierIndex >= 2 ? rndf(.35, .7) : nation.id === "de" ? rndf(.15, .3) : nation.id === "en" || nation.id === "es" || nation.id === "it" ? 0 : rndf(0, .2);
+  const cap = spec ? spec.cap : Math.max(800, Math.round(fans * rndf(.95, 1.35) / 100) * 100);
+  const standShare = spec ? spec.standing * 1.55 : tierIndex >= 2 ? rndf(.35, .7) : nation.id === "de" ? rndf(.15, .3) : nation.id === "en" || nation.id === "es" || nation.id === "it" ? 0 : rndf(0, .2);
   const split = [.34, .3, .18, .18]; const names = ["Main stand", "Opposite stand", "North end", "South end"];
-  const st = { id: nid("st"), name: stadiumNameFor(hn, slot.city), clubId: c.id, city: slot.city, built: rnd(1920, 2015), pitch: clamp(Math.round(rep * .6 + rnd(20, 40)), 30, 99), stands: [], projects: [] };
+  const st = { id: nid("st"), name: spec ? spec.stadium : stadiumNameFor(hn, slot.city), clubId: c.id, city: slot.city, built: rnd(1920, 2015), pitch: clamp(Math.round(rep * .6 + rnd(20, 40)), 30, 99), stands: [], projects: [] };
   names.forEach((n, i) => { const tot = Math.round(cap * split[i]); const standing = i >= 2 ? Math.round(tot * clamp(standShare * 1.8, 0, .95)) : 0; st.stands.push({ name: n, seats: tot - standing, standing, roof: rep > 55 || chance(.4), vip: i === 0 ? Math.round(cap / 900) : 0 }); });
   G.stadiums[st.id] = st; c.stadiumId = st.id;
   // squad
   const avg = 36 + rep * .42;
   const tmpl = tierIndex <= 1 ? ["GK","GK","GK","RB","RB","CB","CB","CB","CB","LB","LB","DM","DM","CM","CM","CM","CM","RM","LM","AM","AM","RW","LW","ST","ST","ST"] : ["GK","GK","RB","RB","CB","CB","CB","LB","LB","DM","CM","CM","CM","RM","LM","AM","RW","LW","ST","ST","ST","CB","DM"];
   const localShare = [.6, .74, .84, .9, .93][Math.min(4, tierIndex)];
-  for (const pos of tmpl) {
+  if (spec) realSquad(c, spec, nation.id, tmpl, home);
+  else for (const pos of tmpl) {
     const a = clamp(Math.round(gauss(26, 4.2)), 17, 36);
     let ovr = clamp(Math.round(avg + gauss(0, 5.2) + (a < 21 ? -4 : 0)), 28, 94);
     const pot = a <= 23 ? ovr + Math.abs(gauss(0, 6)) + (23 - a) * 1.3 : a <= 27 ? ovr + rnd(0, 3) : ovr;
@@ -4352,7 +4605,7 @@ function simulateMatch(f, H, A, ctx = {}) {
       let r = 6.35 + x.g * (grp === "DEF" || grp === "GK" ? 1.2 : .9) + x.a * .6 + x.sot * .1 + (won ? .35 : lost ? -.3 : 0) - x.yc * .25 - x.rc * 1.5;
       if (grp === "DEF" || grp === "GK") { r -= x.conc * .3; if (x.conc === 0 && mins >= 60) r += .5; }
       if (grp === "GK") r += x.sv * .14;
-      r += ((x.eff || 50) - oppAvg) / 14 + gauss(0, .5 * (1.3 - x.p.per.cons / 100));
+      r += ((x.eff || 50) - oppAvg) / 14 + gauss(0, .5 * (1.3 - (x.p.per.cons || 60) / 100));
       if (mins < 20) r = 6 + (r - 6) * .5;
       x.r = round1(clamp(r, 3.5, 10));
     }
@@ -9243,11 +9496,7 @@ function promptBox(title, label, onOk, opts = {}) { showModal(() => ({ title: `<
 function crest(c, size = 22) {
   if (!c) return ""; if (!c.nt && !c.guest) c = idSrc(c);
   if (c.crest) { if (c.crest.img) return `<img class="crest" src="${c.crest.img}" width="${size}" height="${Math.round(size * 1.15)}" style="object-fit:contain" alt="">`; return crestSvg({ text: c.short, ...c.crest }, size); }
-  const [a, b] = c.colors; const v = hashStr(c.id) % 4; const h = Math.round(size * 1.15);
-  const shape = "M20 1.5 L38 6.5 V22 C38 33.5 30.5 40.5 20 44.5 C9.5 40.5 2 33.5 2 22 V6.5 Z";
-  const deco = v === 1 ? `<path d="M14 3.5 H26 V43 C24 44 22 44.3 20 44.5 C18 44.3 16 44 14 43 Z" fill="${b}" opacity=".9"/>` : v === 2 ? `<path d="M2 16 H38 V26 H2 Z" fill="${b}" opacity=".9"/>` : v === 3 ? `<path d="M2 6.5 L8 4.8 L38 36 C36.5 38.5 34.5 40 32.5 41.5 L2 12 Z" fill="${b}" opacity=".9"/>` : "";
-  const tc = v === 0 ? b : (luma(a) > .6 ? "#1b1b1b" : "#fff");
-  return `<svg class="crest" width="${size}" height="${h}" viewBox="0 0 40 46" aria-hidden="true"><path d="${shape}" fill="${a}"/>${deco}<path d="${shape}" fill="none" stroke="${luma(a) > .8 ? "#9aa3ab" : b}" stroke-width="2"/>${size >= 30 ? `<text x="20" y="${v === 2 ? 25 : 27}" text-anchor="middle" font-family="Barlow Condensed,Barlow,sans-serif" font-weight="700" font-size="11.5" fill="${v === 2 ? a : tc}" style="paint-order:stroke" stroke="${v === 0 ? "none" : (v === 2 ? "none" : a)}" stroke-width="${v === 0 ? 0 : 2.5}">${esc(c.short)}</text>` : ""}</svg>`;
+  return crestSvg(defaultCrest(c), size);
 }
 function luma(hex) { const n = parseInt(hex.slice(1), 16); const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255; return (0.299 * r + 0.587 * g + 0.114 * b) / 255; }
 const clink = (cOrId, opt = {}) => { const c = typeof cOrId === "string" ? anyClub(cOrId) : cOrId; if (c && c.nt) return `<span class="clubname"><span style="font-size:15px">${flagSvg(c.nat)}</span><span>${esc(c.name)}</span></span>`; if (c && c.guest) return `<span class="clubname">${crest(c, opt.size || 15)}<span>${esc(opt.short ? c.short : c.name)}</span> <span class="tiny muted">${flagSvg(c.nat)}</span></span>`; if (!c) return `<span class="muted">${opt.fallback || "Free agent"}</span>`; return `<button class="lk clubname" data-a="club" data-id="${c.id}">${crest(c, opt.size || 15)}<span>${esc(opt.short ? c.short : c.name)}</span></button>`; };
@@ -9815,14 +10064,14 @@ function matchWindow() {
   const r = f.res; const H = anyClub(f.h), Aw = anyClub(f.a); const st = G.stadiums[H.stadiumId];
   const icon = e => e.t === "g" ? "⚽" : e.t === "y" ? `<span style="display:inline-block;width:9px;height:12px;background:#e8c32a;border-radius:1px"></span>` : e.t === "r" ? `<span style="display:inline-block;width:9px;height:12px;background:#d8322a;border-radius:1px"></span>` : e.t === "i" ? "✚" : e.t === "d" ? `<span title="Goal ruled out">⚑</span>` : e.t === "np" ? `<span title="Penalty appeal waved away">✋</span>` : e.t === "pm" ? `<span title="Penalty missed">✗</span>` : "⇄";
   const disp = e => e.x2 === "soft" ? ` <span class="badge warn" title="Replays suggest a soft decision">soft?</span>` : e.x2 === "harsh" ? ` <span class="badge warn" title="Replays suggest a harsh decision">harsh?</span>` : "";
-  const evText0 = e => { const p = G.players[e.p]; if (e.t === "d") return `${plink(p, { short: 1 })} <span class="tiny muted">goal ruled out</span> <span class="badge warn">wrong call?</span>`; if (e.t === "np") return `<span class="tiny muted">Penalty appeal waved away</span> <span class="badge warn">wrong call?</span>`; if (e.t === "pm") return `${plink(p, { short: 1 })} <span class="tiny muted">penalty missed</span>`; if (e.t === "g") return `${plink(p, { short: 1 })}${e.x === "pen" ? " (pen)" : ""}${e.as ? `<span class="tiny muted"> ${esc(G.players[e.as] ? G.players[e.as].ln : "")}</span>` : ""}`; if (e.t === "s") return `${plink(p, { short: 1 })} <span class="tiny muted">⇄ ${esc(G.players[e.out] ? G.players[e.out].ln : "")}</span>`; return plink(p, { short: 1 }) + (e.x === "2y" ? " (2nd yellow)" : ""); };
+  const evText0 = e => { const p = player(e.p); if (e.t === "d") return `${plink(p, { short: 1 })} <span class="tiny muted">goal ruled out</span> <span class="badge warn">wrong call?</span>`; if (e.t === "np") return `<span class="tiny muted">Penalty appeal waved away</span> <span class="badge warn">wrong call?</span>`; if (e.t === "pm") return `${plink(p, { short: 1 })} <span class="tiny muted">penalty missed</span>`; if (e.t === "g") return `${plink(p, { short: 1 })}${e.x === "pen" ? " (pen)" : ""}${e.as ? `<span class="tiny muted"> ${esc(player(e.as) ? player(e.as).ln : "")}</span>` : ""}`; if (e.t === "s") return `${plink(p, { short: 1 })} <span class="tiny muted">⇄ ${esc(player(e.out) ? player(e.out).ln : "")}</span>`; return plink(p, { short: 1 }) + (e.x === "2y" ? " (2nd yellow)" : ""); };
   const evText = e => evText0(e) + disp(e);
   const evs = r.ev.filter(e => e.t !== "s" || true).map(e => `<div class="ev"><div class="h">${e.s === "h" ? evText(e) + " " + icon(e) : ""}</div><div class="m">${minuteStr(e.m)}'</div><div class="a">${e.s === "a" ? icon(e) + " " + evText(e) : ""}</div></div>`).join("");
   const statRow = (l, a, b, pct) => { const tot = (a + b) || 1; return `<div style="margin-bottom:8px"><div class="between small"><span class="num" style="font-weight:600">${a}${pct ? "%" : ""}</span><span class="muted">${l}</span><span class="num" style="font-weight:600">${b}${pct ? "%" : ""}</span></div><div style="display:flex;gap:3px;height:6px"><div style="flex:${a};background:${H.colors[0] === "#ffffff" ? H.colors[1] : H.colors[0]};border-radius:3px 0 0 3px"></div><div style="flex:${b};background:${Aw.colors[0] === "#ffffff" ? Aw.colors[1] : Aw.colors[0]};border-radius:0 3px 3px 0;opacity:.8"></div></div></div>`; };
-  const ln = rows => `<table class="t compact"><tbody>${rows.map(x => { const p = player(x[0]); return `<tr><td class="num muted" style="width:26px">${x[10] || ""}</td><td>${posChip(x[1])}</td><td>${p ? plink(p, { short: 1 }) : "—"}${x[6] ? ' <span class="tiny muted">sub</span>' : ""}${x[4] ? " ⚽".repeat(Math.min(3, x[4])) : ""}${x[9] ? ' <span class="bad">✚</span>' : ""}</td><td class="num tiny muted">${x[2]}'</td><td class="num" style="font-weight:600">${(x[3] / 10).toFixed(1)}</td></tr>`; }).join("")}</tbody></table>`;
+  const ln = rows => `<table class="t compact"><tbody>${rows.map(x => { const p = player(x[0]); return `<tr><td class="num muted" style="width:26px">${x[10] || ""}</td><td>${posChip(x[1])}</td><td>${p ? plink(p, { short: 1 }) : "—"}${x[6] ? ' <span class="tiny muted">sub</span>' : ""}${x[4] ? " ⚽".repeat(Math.min(3, x[4])) : ""}${x[9] ? ' <span class="bad">✚</span>' : ""}</td><td class="num tiny muted">${x[2]}'</td><td class="num" style="font-weight:600">${x[3] ? (x[3] / 10).toFixed(1) : "–"}</td></tr>`; }).join("")}</tbody></table>`;
   const art = G.news.find(n => n.fix === f.id);
   return { title: `<div class="small muted">${esc(compName(f))} · ${D.day(f.date)} ${D.fmt(f.date)}</div>`, size: "wide",
-    body: `<div class="fx" style="margin-bottom:6px"><div class="h">${clink(H, { size: 30 })}</div><div class="score big num">${r.hg}–${r.ag}</div><div class="a">${clink(Aw, { size: 30 })}</div></div>
+    body: `${matchPic(f, H, Aw) || `<div class="fx" style="margin-bottom:6px"><div class="h">${clink(H, { size: 30 })}</div><div class="score big num">${r.hg}–${r.ag}</div><div class="a">${clink(Aw, { size: 30 })}</div></div>`}
     <div class="small muted" style="text-align:center;margin-bottom:14px">${r.pens ? `${r.pens[0]}–${r.pens[1]} on penalties · ` : r.et ? "After extra time · " : ""}${st ? esc(st.name) : ""}${r.att ? " · " + r.att.toLocaleString("en-GB") + " spectators" : ""}${r.mom && G.players[r.mom] ? " · Player of the match: " + plink(G.players[r.mom]) : ""}${refOf(f.ref) ? " · Referee: " + rlink(refOf(f.ref)) : ""}</div>
     <div class="cols c2"><div><h3 style="margin-bottom:8px">Match events</h3><div class="timeline">${evs || '<div class="empty">No events.</div>'}</div></div>
     <div><h3 style="margin-bottom:8px">Statistics</h3>${r.st && r.st.h ? statRow("Possession", r.st.h.pos, r.st.a.pos, 1) + statRow("Shots", r.st.h.sh, r.st.a.sh) + statRow("On target", r.st.h.sot, r.st.a.sot) + statRow("Expected goals", r.st.h.xg, r.st.a.xg) + statRow("Corners", r.st.h.co, r.st.a.co) + statRow("Fouls", r.st.h.fo, r.st.a.fo) + statRow("Yellow cards", r.st.h.yc, r.st.a.yc) : ""}
@@ -10190,7 +10439,7 @@ VIEWS.youth = () => {
     const T = YOUTH_TEAMS[tab]; const coach = cx && academyOf(c).coaches[tab] && G.staff[academyOf(c).coaches[tab]];
     body = `<section class="panel"><div class="panel-h"><h3>${T.label}</h3><span class="small muted">Ages ${T.min}–${T.max} on 1 July${cx ? ` · coach: ${coach ? slink(coach) : "none assigned"}` : ""}</span></div>${table("yt-" + tab, cols, ps, { empty: "Nobody in this team." })}</section>`;
   }
-  return `<div class="page-h"><div><h1>Youth academy</h1><div class="sub">${cx ? (delegated ? `Run by your head of youth, ${esc(sname(hoy))}.` : "You run the academy yourself.") + " " : ""}Players move up by age every 1 July. Leaving the academy they need a reserve or first-team contract, or they are released. A new intake arrives every July.</div></div></div>
+  return `<div class="page-h pic"><a class="headpic" href="#/grounds" aria-label="Youth academy">${bldPic(c, "youth", c.fac.youth)}</a><div style="flex:1;min-width:240px"><h1>Youth academy</h1><div class="sub">${cx ? (delegated ? `Run by your head of youth, ${esc(sname(hoy))}.` : "You run the academy yourself.") + " " : ""}Players move up by age every 1 July. Leaving the academy they need a reserve or first-team contract, or they are released. A new intake arrives every July.</div></div></div>
   <div class="kpis" style="margin-bottom:14px"><div class="kpi"><div class="v">${c.fac.youth}/10</div><div class="l">Academy facilities</div>${cx && c.fac.youth < 10 ? meter((academyOf(c).prog || 0) * 10, 100) : ""}</div><div class="kpi"><div class="v">${Math.round(staffQ(c.id, ["Youth coach", "Head of youth"], 35))}</div><div class="l">Youth coaching</div></div><div class="kpi"><div class="v">${hoy ? Math.round(staffRating(hoy)) : "–"}</div><div class="l">Head of youth</div></div><div class="kpi"><div class="v">${fmtMoney(c.budget.youth)}</div><div class="l">Youth budget per season</div></div>${cx ? `<div class="kpi"><div class="v">${Math.round(acadDevMult(c) * 100)}%</div><div class="l">Development speed</div></div>` : ""}</div>
   ${acts && !delegated ? `<section class="panel"><div class="between" style="flex-wrap:wrap;gap:12px"><div><b>Youth budget</b><div class="small muted">More money means better coaching and faster development${cx ? " — spread across " + plural(teams.length, "team") : ""}. The board suggests ${fmtMoney(boardYouth)}.</div></div><div style="min-width:260px;flex:1;max-width:420px"><input type="range" min="${Math.round(boardYouth * .5)}" max="${Math.round(boardYouth * 2)}" step="${Math.max(1, niceRound(boardYouth / 40))}" value="${c.budget.youth}" data-c="youthBudget"><div class="between tiny muted"><span>${fmtMoney(boardYouth * .5)}</span><span>${fmtMoney(boardYouth * 2)}</span></div></div></div></section>` : ""}
   ${tabs("yt", tabList, tab)}
@@ -10463,7 +10712,7 @@ function isoPen(s, ox = 0, oy = 0) {
 }
 /* what the year looks like: s summer, a autumn, w winter (no snow in warm countries) */
 const WARM = new Set(["es", "pt", "it", "gr", "tr", "cy", "mt", "il", "ar", "br", "uy", "mx", "us", "au", "sa", "ma", "eg", "hr", "al", "sm", "mc", "ad", "gi"]);
-function sceneLook(c) { const m = +G.cal.date.slice(5, 7); return m >= 10 && m <= 11 ? "a" : (m === 12 || m <= 2) && !WARM.has(c.nat) ? "w" : "s"; }
+function sceneLook(c) { const m = +(SCENE_DATE || G.cal.date).slice(5, 7); return m >= 10 && m <= 11 ? "a" : (m === 12 || m <= 2) && !WARM.has(c.nat) ? "w" : "s"; }
 
 /* ----- the stadium. Unit: one metre; the pitch lies at 0–105 / 0–68 ----- */
 const STAND_LEN = [105, 105, 68, 68];
@@ -10736,9 +10985,9 @@ VIEWS.sponsors = () => {
   <section class="panel"><div class="panel-h"><h3>Local popularity</h3><span class="badge ${pop >= 65 ? "good" : pop >= 40 ? "" : "bad"}">${popWord(pop)}</span></div>
     <div class="cols c2"><div>${gauge(`<span>Local popularity</span> · ${esc(c.city)}`, pop)}<p class="small ink2" style="margin-top:8px">Local businesses — the bakery, the car dealer, the local paper — back popular clubs. Popularity grows with results above expectations, cup runs, promotion, community work, home-grown and loyal players, fair ticket prices, and shrinks with scandals.</p></div>
     <div><b class="small">Community event</b><p class="small muted" style="margin:4px 0 8px">Open training, school visits, a charity match. Costs ${fmtMoney(niceRound(20000 * MX()))}, possible every 8 sims.</p>${acts ? (queuedC ? '<span class="badge info">Queued for the next sim</span>' : cd > 0 ? `<span class="small muted">Next one possible in ${plural(cd, "sim")}</span>` : '<button class="btn sm" data-a="community">Hold a community event</button>') : ""}</div></div></section>
-  <section class="panel"><div class="panel-h" style="align-items:center"><h3>Current deals</h3><span class="row" style="gap:6px">${kitSvg(kitsOf(c).home, 64, shirtSponsorName(c))}${kitSvg(kitsOf(c).away, 64, shirtSponsorName(c))}</span></div>${table("spon", [{ k: "t", t: "Deal", f: x => typeL[x.type] }, { k: "n", t: "Sponsor", f: x => esc(G.sponsors[x.spId] ? G.sponsors[x.spId].name : "?") }, { k: "a", t: "Per season", cls: "num", f: x => fmtMoney(x.amount) }, { k: "u", t: "Runs to", cls: "num", f: x => seasonLabel(x.until) }, { k: "b", t: "Bonus", f: x => bonusTxt(x.bonus) }], cur, { empty: "No sponsors — pick from the offers below." })}</section>
+  <section class="panel"><div class="panel-h" style="align-items:center"><h3>Current deals</h3><span class="row" style="gap:6px">${kitSvg(kitsOf(c).home, 64, shirtSponsorName(c))}${kitSvg(kitsOf(c).away, 64, shirtSponsorName(c))}</span></div>${table("spon", [{ k: "t", t: "Deal", f: x => typeL[x.type] }, { k: "n", t: "Sponsor", f: x => G.sponsors[x.spId] ? spLogo(G.sponsors[x.spId].name, 24) + esc(G.sponsors[x.spId].name) : "?" }, { k: "a", t: "Per season", cls: "num", f: x => fmtMoney(x.amount) }, { k: "u", t: "Runs to", cls: "num", f: x => seasonLabel(x.until) }, { k: "b", t: "Bonus", f: x => bonusTxt(x.bonus) }], cur, { empty: "No sponsors — pick from the offers below." })}</section>
   <section class="panel"><div class="panel-h"><h3>Offers on the table</h3><span class="small muted">${offers.length ? "Decide before 31 August or the board signs the best one" : ""}</span></div>
-    ${offers.length ? Object.entries(offers.reduce((m, o) => { (m[o.type] = m[o.type] || []).push(o); return m; }, {})).map(([t, list]) => `<h3 style="margin:10px 0 6px">${typeL[t]}</h3><div class="cols c3">${list.map(o => { const q = c.orders.find(x => x.t === "sponsor" && x.offerId === o.id); return `<div class="choice ${q ? "on" : ""}"><span class="t">${esc(G.sponsors[o.spId].name)}</span><span class="num" style="font-size:22px;font-weight:600">${fmtMoney(o.amount)}<span class="small muted"> / season</span></span><span class="d">${plural(o.years, "season")} · bonus: ${bonusTxt(o.bonus)}</span>${acts ? (q ? '<span class="badge info">Chosen — signs at next sim</span>' : `<div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn sm" data-a="chooseSponsor" data-id="${o.id}">Choose</button>${hq(o) ? `<span class="badge info">Asking for +${Math.round(hq(o).pct * 100)}% — answer at next sim</span>` : o.haggled ? '<span class="small muted">Final offer</span>' : `<select class="sm" data-c="haggleSp" data-id="${o.id}"><option value="">Negotiate…</option>${[5, 10, 15, 25].map(v => `<option value="${v}">Ask for +${v}%</option>`).join("")}</select>`}</div>`) : ""}</div>`; }).join("")}</div>`).join("") : '<div class="empty">No open offers. New offers arrive when a deal expires at the start of a season.</div>'}</section>`;
+    ${offers.length ? Object.entries(offers.reduce((m, o) => { (m[o.type] = m[o.type] || []).push(o); return m; }, {})).map(([t, list]) => `<h3 style="margin:10px 0 6px">${typeL[t]}</h3><div class="cols c3">${list.map(o => { const q = c.orders.find(x => x.t === "sponsor" && x.offerId === o.id); return `<div class="choice ${q ? "on" : ""}"><span class="t">${spLogo(G.sponsors[o.spId].name, 28)}${esc(G.sponsors[o.spId].name)}</span><span class="num" style="font-size:22px;font-weight:600">${fmtMoney(o.amount)}<span class="small muted"> / season</span></span><span class="d">${plural(o.years, "season")} · bonus: ${bonusTxt(o.bonus)}</span>${acts ? (q ? '<span class="badge info">Chosen — signs at next sim</span>' : `<div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn sm" data-a="chooseSponsor" data-id="${o.id}">Choose</button>${hq(o) ? `<span class="badge info">Asking for +${Math.round(hq(o).pct * 100)}% — answer at next sim</span>` : o.haggled ? '<span class="small muted">Final offer</span>' : `<select class="sm" data-c="haggleSp" data-id="${o.id}"><option value="">Negotiate…</option>${[5, 10, 15, 25].map(v => `<option value="${v}">Ask for +${v}%</option>`).join("")}</select>`}</div>`) : ""}</div>`; }).join("")}</div>`).join("") : '<div class="empty">No open offers. New offers arrive when a deal expires at the start of a season.</div>'}</section>`;
 };
 C.haggleSp = el => { const c = viewerClub(); const v = +el.value; if (!v) return; c.orders = c.orders.filter(x => !(x.t === "sponsorHaggle" && x.offerId === el.dataset.id)); addOrder(c, { t: "sponsorHaggle", offerId: el.dataset.id, pct: v / 100 }); touch(); toast("The sponsor will answer at the next sim"); rerender(); };
 A.community = () => { addOrder(viewerClub(), { t: "community" }); touch(); toast("Community event queued"); rerender(); };
@@ -10773,7 +11022,30 @@ function articleWindow() {
   const a = G.news.find(n => n.id === ART_ID); if (!a) return null;
   const nat = G.nations[a.nat];
   return { title: `<div class="art-tag">${esc(a.tag)} · ${esc(nat ? nat.paper : NEWSPAPER_DEFAULT)}</div><div class="art-h" style="font-size:30px;cursor:default">${esc(a.h)}</div>${a.dek ? `<div class="art-dek">${esc(a.dek)}</div>` : ""}<div class="art-by">By ${esc(a.by)} · ${D.fmt(a.d)}</div>`,
-    body: `<div class="art-body">${articleBody(a)}</div>${a.clubs.length || a.players.length ? `<hr class="sep"><div class="row small">${a.clubs.slice(0, 6).map(id => clink(id)).join(" ")}${a.players.map(id => G.players[id]).filter(Boolean).slice(0, 6).map(p => plink(p)).join(" · ")}</div>` : ""}${a.fix ? `<div style="margin-top:10px"><button class="btn sm" data-a="match" data-id="${a.fix}">Match details</button></div>` : ""}` };
+    body: `${newsPic(a)}<div class="art-body">${articleBody(a)}</div>${a.clubs.length || a.players.length ? `<hr class="sep"><div class="row small">${a.clubs.slice(0, 6).map(id => clink(id)).join(" ")}${a.players.map(id => G.players[id]).filter(Boolean).slice(0, 6).map(p => plink(p)).join(" · ")}</div>` : ""}${a.fix ? `<div style="margin-top:10px"><button class="btn sm" data-a="match" data-id="${a.fix}">Match details</button></div>` : ""}` };
+}
+
+
+/* ---------- pictures for the newspaper and the match report ---------- */
+let SCENE_DATE = null;   // draw a scene as it looked on this day
+function sceneOn(date, night, fn) { SCENE_DATE = date; try { return `<div class="${night ? "nite" : "dayl"}">${fn()}</div>`; } catch (e) { return ""; } finally { SCENE_DATE = null; } }
+const eveningGame = f => { const H = G.clubs[f.h]; return !!H && bldLv(H, "lights") > 0 && (isMidweek(f.date) || hashStr(f.id) % 4 === 0); };
+function newsPic(a) {
+  const c = a.clubs.map(id => G.clubs[id]).find(Boolean); if (!c) return "";
+  const f = a.fix && G.fixtures.find(x => x.id === a.fix), wrap = (h, cap) => h ? `<figure class="npic">${h}${cap ? `<figcaption>${esc(cap)}</figcaption>` : ""}</figure>` : "";
+  if (f && G.clubs[f.h]) return wrap(sceneOn(f.date, eveningGame(f), () => stadiumScene(G.clubs[f.h], -1, true)), (G.stadiums[G.clubs[f.h].stadiumId] || {}).name);
+  if (a.tag === "Youth") return wrap(sceneOn(a.d, false, () => bldPic(c, "youth", Math.max(1, groundsLv(c, "youth")))), c.name);
+  const p = a.players.map(id => G.players[id]).find(Boolean), k = idSrc(c), bg = `style="--ca:${okHex(k.colors[0], "#1c6a44")};--cb:${okHex(k.colors[1], "#ffffff")}"`;
+  if (p && a.tag === "Transfers") { const from = a.clubs.map(id => G.clubs[id]).filter(x => x && x !== c)[0]; return wrap(`<div class="nposter" ${bg}>${from ? `<span class="np-s">${crest(from, 64)}</span><span class="np-a" aria-hidden="true">→</span>` : ""}<span>${kitSvg(kitsOf(c).home, 150, shirtSponsorName(c), "")}</span><span class="np-s">${crest(c, 64)}</span></div>`, pname(p)); }
+  if (p) return wrap(`<div class="nposter" ${bg}><span>${crest(c, 92)}</span><span>${kitSvg(kitsOf(c).home, 150, shirtSponsorName(c), p.num || "")}</span></div>`, pname(p));
+  if (hashStr(a.id) % 2 && G.stadiums[c.stadiumId]) return wrap(sceneOn(a.d, false, () => stadiumScene(c, -1, true)), G.stadiums[c.stadiumId].name);
+  return wrap(`<div class="nposter" ${bg}><span>${crest(c, 118)}</span></div>`, c.name);
+}
+const groundsLv = (c, k) => k === "youth" ? (c.fac ? c.fac.youth : 1) : bldLv(c, k);
+function matchPic(f, H, Aw) {
+  const c = G.clubs[f.h]; if (!c || !G.stadiums[c.stadiumId]) return "";
+  const r = f.res, side = x => `<div class="s">${crest(x, 54)}${G.clubs[x.id] ? `<button class="lk" data-a="club" data-id="${x.id}">${esc(x.name)}</button>` : `<b>${esc(x.name)}</b>`}</div>`;
+  return `<div class="mpic">${sceneOn(f.date, eveningGame(f), () => stadiumScene(c, -1, true))}<div class="mpov">${side(H)}<div class="sc num">${r.hg}–${r.ag}</div>${side(Aw)}</div></div>`;
 }
 
 /* ---------- Newspaper ---------- */
@@ -10800,7 +11072,7 @@ VIEWS.news = () => {
     <div class="paper-sec">${me ? `<button class="${nat === me.nat && divF === me.divId && sec === "front" ? "on" : ""}" data-a="paperHome" title="My country and my league">⌂ Home</button><span style="width:8px"></span>` : ""}${nats.length > 1 ? nats.map(n => `<button class="${n.id === nat ? "on" : ""}" data-a="paperNat" data-v="${n.id}">${flagSvg(n.id)} ${esc(n.name)}</button>`).join("") + '<span style="width:12px"></span>' : ""}${secs.map(([k, l]) => `<button class="${sec === k ? "on" : ""}" data-a="paperSec" data-v="${k}">${l}</button>`).join("")}
       <select data-c="paperDiv" style="width:auto;margin-left:8px;font-family:var(--serif)"><option value="">All leagues</option>${allDivIds(G.nations[nat]).map(id => `<option value="${id}" ${divF === id ? "selected" : ""}>${esc(G.divisions[id].name)}</option>`).join("")}</select></div>
     ${!lead ? '<div class="empty">No stories yet. The presses start rolling after the first sim.</div>' : `
-    <div class="lead"><article><div class="art-tag">${esc(lead.tag)}</div><div class="art-h" data-a="article" data-id="${lead.id}">${esc(lead.h)}</div>${lead.dek ? `<div class="art-dek">${esc(lead.dek)}</div>` : ""}<div class="art-by">By ${esc(lead.by)} · ${D.fmt(lead.d)}</div><div class="art-body" style="margin-top:12px">${articleBody({ ...lead, body: lead.body.slice(0, 3) })}</div><button class="lk small" data-a="article" data-id="${lead.id}">Continue reading</button></article>
+    <div class="lead"><article>${newsPic(lead)}<div class="art-tag">${esc(lead.tag)}</div><div class="art-h" data-a="article" data-id="${lead.id}">${esc(lead.h)}</div>${lead.dek ? `<div class="art-dek">${esc(lead.dek)}</div>` : ""}<div class="art-by">By ${esc(lead.by)} · ${D.fmt(lead.d)}</div><div class="art-body" style="margin-top:12px">${articleBody({ ...lead, body: lead.body.slice(0, 3) })}</div><button class="lk small" data-a="article" data-id="${lead.id}">Continue reading</button></article>
       <aside>${side.map(a => `<article style="padding-bottom:12px;margin-bottom:12px;border-bottom:1px solid var(--line-2)"><div class="art-tag">${esc(a.tag)}</div><div class="art-h" style="font-size:19px" data-a="article" data-id="${a.id}">${esc(a.h)}</div><div class="art-ex" style="font-family:var(--serif);font-size:14.5px;color:var(--ink-2);margin-top:4px">${esc(excerpt(a))}</div></article>`).join("")}</aside></div>
     <div class="paper-grid">${grid.map(a => `<article class="art"><div class="art-tag">${esc(a.tag)}</div><div class="art-h" data-a="article" data-id="${a.id}">${esc(a.h)}</div><div class="art-ex">${esc(excerpt(a))}</div><div class="art-by">${D.fmtShort(a.d)}</div></article>`).join("")}</div>
     ${briefs.length ? `<h3 style="font-family:var(--serif);font-size:20px;margin:24px 0 6px">In brief</h3>${briefs.map(a => `<div class="brief" data-a="article" data-id="${a.id}"><span class="d">${D.fmtShort(a.d)}</span>${esc(a.h)}</div>`).join("")}` : ""}`}
@@ -11636,7 +11908,7 @@ function buildWizCfg() {
   const ids = Object.keys(WIZ.nat);
   const cfg = defaultWorldConfig(ids, 2);
   cfg.nations.forEach(n => { n.women = WIZ.women[n.id] || 0; const want = WIZ.nat[n.id]; const all = NATIONS[n.id].tiers; n.tiers = all.slice(0, Math.min(want, all.length)).map((t, i) => { const prev = WIZ.cfg && WIZ.cfg.nations.find(x => x.id === n.id); const pt = prev && prev.tiers[i]; return pt || { name: t.name, size: t.size, rep: t.rep, regional: !!t.regional, promo: t.promo || (t.size >= 20 ? 3 : 2), groups: t.regional ? Object.keys(NATIONS[n.id].groups) : null }; }); n.cupTiers = Math.min(n.cupTiers || 3, n.tiers.length); const dp = (WIZ.deep || {})[n.id]; n.deep = dp && dp.scale && n.tiers.length >= 4 && hasDeep(n.id) ? { scale: dp.scale, to: Math.max(dp.to, n.tiers.length) } : null; });
-  Object.assign(cfg, { leagueName: WIZ.name || defaultLeagueName(), mode: WIZ.mode, currency: WIZ.cur, startYear: WIZ.year });
+  Object.assign(cfg, { leagueName: WIZ.name || defaultLeagueName(), mode: WIZ.mode, currency: WIZ.cur, startYear: WIZ.year, real: WIZ.real !== false });
   return cfg;
 }
 function defaultLeagueName() { const ids = Object.keys(WIZ.nat); if (ids.length === 1) return NATIONS[ids[0]].region ? NATIONS[ids[0]].name : NATIONS[ids[0]].name + " League"; const cf = new Set(ids.map(i => NATIONS[i].conf)); return cf.size === 1 && !cf.has("UEFA") ? (CONFEDERATIONS[[...cf][0]] + " Football League") : "European Football League"; }
@@ -11684,6 +11956,7 @@ function wizardHtml() {
     const card = n => `<button class="${WIZ.nat[n.id] ? "on" : ""}" data-a="wizNat" data-v="${n.id}"><span style="font-size:20px">${wizFlag(n.id)}</span><span>${esc(wizName(n.id))}${n.historic ? ` <span class="badge">until ${n.historic.until + 1}</span>` : ""}${hasDeep(n.id) ? ` <span class="badge info">full pyramid</span>` : ""}<br><span class="tiny muted">${n.tiers.length} tiers available</span></span></button>`;
     const regs = regionList().filter(r => !q || r.name.toLowerCase().includes(q) || tr(r.name).toLowerCase().includes(q) || r.members.some(m => NATIONS[m] && wizName(m).toLowerCase().includes(q)));
     body = `<p class="ink2" style="margin-top:0">Choose one or more countries — or a fictional region that crosses borders. Each has its own divisions, cup and newspaper, with local club, player and city names. All club and player names are fictional. You can also add women's leagues.</p>
+      <section class="panel" style="margin-bottom:14px"><label class="check" style="align-items:flex-start"><input type="checkbox" data-c="wizReal" ${WIZ.real !== false ? "checked" : ""}><span><b>Model the top divisions on real football</b><br><span class="small muted">Germany, England, Spain, Italy and France: clubs, squads, strengths, ages and stadiums follow the 2025/26 season. All names are invented. Works for first seasons from 2024 to 2028.</span></span></label></section>
       <div class="row" style="gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:4px">${btnGroup("natf", [["major", "Major nations"], ["all", "All nations"]], allN && !q ? "all" : WIZ.natF === "all" ? "all" : "major", "wizNatF")}<input type="text" data-i="wizNatQ" value="${esc(WIZ.natQ || "")}" placeholder="Find a country or region" style="max-width:260px"></div>
       ${Object.entries(CONFEDERATIONS).map(([cf, label]) => { const ns = Object.values(NATIONS).filter(n => n.conf === cf && shown(n)).sort((a, b) => (isMajorNation(b.id) - isMajorNation(a.id)) || b.strength - a.strength); return ns.length ? `<h3 style="margin:14px 0 6px">${label}</h3><div class="nat-pick">${ns.map(card).join("")}</div>` : ""; }).join("")}
       ${hidden && !allN ? `<p class="small muted" style="margin:10px 0 0">${hidden} smaller nations are hidden. <button class="btn sm" data-a="wizNatF" data-t="natf" data-v="all">Show all nations</button></p>` : ""}
@@ -11733,6 +12006,7 @@ A.wizNext = () => {
   WIZ.step++; renderStart(); window.scrollTo(0, 0);
 };
 A.wizNat = d => { if (WIZ.nat[d.v]) { delete WIZ.nat[d.v]; if (WIZ.deep) delete WIZ.deep[d.v]; } else WIZ.nat[d.v] = Math.min(2, NATIONS[d.v].tiers.length); renderStart(); };
+C.wizReal = el => { WIZ.real = el.checked; renderStart(); };
 A.wizTiers = d => { const id = d.t.slice(3); WIZ.nat[id] = +d.v; const dp = (WIZ.deep || {})[id]; if (dp && dp.scale) { if (+d.v < 4) dp.scale = null; else dp.to = Math.max(dp.to, +d.v); } renderStart(); };
 A.wizNatF = d => { WIZ.natF = d.v; if (d.v === "major") WIZ.natQ = ""; renderStart(); };
 I.wizNatQ = el => { WIZ.natQ = el.value; clearTimeout(WIZ._tq); WIZ._tq = setTimeout(() => { const pos = el.selectionStart; renderStart(); const n = document.querySelector('[data-i="wizNatQ"]'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } }, 250); };
@@ -12031,8 +12305,8 @@ function applyTeamBlock(c, tf, warn) {
   if (isFinite(+k.youthBudget)) { const board = niceRound(estRevenue(c) * .03 * (0.6 + c.fac.youth / 10)); c.budget.youth = clamp(Math.round(+k.youthBudget), Math.round(board * .5), Math.round(board * 2)); }
   if (k.academy && complexAcademy()) { const A = academyOf(c), a = k.academy; for (const t of YOUTH_ORDER) if (a.teams && t in a.teams) A.teams[t] = !!a.teams[t]; A.manager = a.manager === "gm" ? "gm" : "hoy"; if (a.split) { const sp = {}; let tot = 0; for (const x of Object.keys(SPLIT_KEYS)) { sp[x] = clamp(Math.round(+a.split[x] || 0), 0, 100); tot += sp[x]; } if (tot > 0) { for (const x in sp) sp[x] = Math.round(sp[x] * 100 / tot); A.split = sp; } } A.coaches = {}; for (const t in (a.coaches || {})) { const s = G.staff[a.coaches[t]]; if (s && s.clubId === c.id && YOUTH_TEAMS[t]) A.coaches[t] = s.id; } for (const t in (a.size || {})) if (YOUTH_TEAMS[t]) A.size[t] = clamp(Math.round(+a.size[t] || 20), 11, 35); }
   const hex = v => typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v);
-  if (k.crest && typeof k.crest === "object") { const cr = k.crest; const ok = { shape: CREST_SHAPES[cr.shape] ? cr.shape : "shield", pattern: CREST_PATTERNS[cr.pattern] ? cr.pattern : "none", icon: CREST_ICONS[cr.icon] !== undefined ? cr.icon : "none", c1: hex(cr.c1) ? cr.c1 : c.colors[0], c2: hex(cr.c2) ? cr.c2 : c.colors[1], c3: hex(cr.c3) ? cr.c3 : "#ffffff", text: String(cr.text || "").slice(0, 5) }; if (typeof cr.img === "string" && cr.img.startsWith("data:image/png;base64,") && cr.img.length < 90000) ok.img = cr.img; c.crest = ok; c.colors = [ok.c1, ok.c2]; }
-  if (k.kits && typeof k.kits === "object") { const kk = {}; for (const s of ["home", "away"]) { const x = k.kits[s] || {}; kk[s] = { tpl: KIT_TEMPLATES[x.tpl] ? x.tpl : "plain", c1: hex(x.c1) ? x.c1 : "#ffffff", c2: hex(x.c2) ? x.c2 : "#000000", sleeves: hex(x.sleeves) ? x.sleeves : undefined, collar: hex(x.collar) ? x.collar : undefined }; } c.kits = kk; }
+  if (k.crest && typeof k.crest === "object") { const cr = k.crest; const ok = { shape: CREST_SHAPES[cr.shape] ? cr.shape : "shield", pattern: CREST_PATTERNS[cr.pattern] ? cr.pattern : "none", icon: CREST_ICONS[cr.icon] !== undefined ? cr.icon : "none", c1: hex(cr.c1) ? cr.c1 : c.colors[0], c2: hex(cr.c2) ? cr.c2 : c.colors[1], c3: hex(cr.c3) ? cr.c3 : "#ffffff", text: String(cr.text || "").slice(0, 5), border: CREST_BORDERS[cr.border] ? cr.border : "single", stars: clamp(Math.round(+cr.stars || 0), 0, 3) }; if (typeof cr.img === "string" && cr.img.startsWith("data:image/png;base64,") && cr.img.length < 90000) ok.img = cr.img; c.crest = ok; c.colors = [ok.c1, ok.c2]; }
+  if (k.kits && typeof k.kits === "object") { const kk = {}; for (const s of ["home", "away"]) { const x = k.kits[s] || {}; kk[s] = { tpl: KIT_TEMPLATES[x.tpl] ? x.tpl : "plain", c1: hex(x.c1) ? x.c1 : "#ffffff", c2: hex(x.c2) ? x.c2 : "#000000", sleeves: hex(x.sleeves) ? x.sleeves : undefined, collar: hex(x.collar) ? x.collar : undefined, shorts: hex(x.shorts) ? x.shorts : undefined, socks: hex(x.socks) ? x.socks : undefined, neck: KIT_COLLARS[x.neck] ? x.neck : "round" }; } c.kits = kk; }
   if (Array.isArray(k.reg) && regOn()) { const old = regList(c); if (regWindow()) { const want = k.reg.filter(id => G.players[id] && G.players[id].clubId === c.id); const senior = want.filter(id => !regFree(G.players[id])); if (senior.length > regMax()) warn.push("too many players on the squad list — the last ones were left off"); c.reg = want.filter(id => regFree(G.players[id])).concat(senior.slice(0, regMax())); } else c.reg = old; }
   if (k.disc && typeof k.disc === "object") c.disc = { red: [0, .5, 1, 2].includes(+k.disc.red) ? +k.disc.red : 0 };
   if (Array.isArray(k.shortlist)) c.shortlist = k.shortlist.filter(id => G.players[id]).slice(0, 200);
@@ -12148,80 +12422,179 @@ footer{text-align:center;color:var(--ink3);font-size:12.5px;padding:20px}
 const CREST_SHAPES = {
   shield: "M20 1.5 L38 6.5 V22 C38 33.5 30.5 40.5 20 44.5 C9.5 40.5 2 33.5 2 22 V6.5 Z",
   classic: "M3 2 H37 V20 C37 34 28 41 20 45 C12 41 3 34 3 20 Z",
-  round: "M20 3 A19.5 19.5 0 1 1 19.99 3 Z",
+  round: "M20 3.5 A19 19 0 1 1 19.99 3.5 Z",
   modern: "M5 2 H35 Q38 2 38 5 V29 L20 44.5 L2 29 V5 Q2 2 5 2 Z",
   diamond: "M20 1 L39 23 L20 45 L1 23 Z",
-  badge: "M20 1.5 L36 8 L38 26 L20 44.5 L2 26 L4 8 Z"
+  badge: "M20 1.5 L36 8 L38 26 L20 44.5 L2 26 L4 8 Z",
+  swiss: "M2 5 Q11 7 20 2 Q29 7 38 5 V24 C38 35 29 41 20 44.5 C11 41 2 35 2 24 Z",
+  curved: "M4 2 Q20 6 36 2 Q40 12 37 24 Q34 37 20 44.5 Q6 37 3 24 Q0 12 4 2 Z",
+  oval: "M20 1.5 C31 1.5 37.5 11 37.5 23 C37.5 35 31 44.5 20 44.5 C9 44.5 2.5 35 2.5 23 C2.5 11 9 1.5 20 1.5 Z",
+  hexagon: "M20 1.5 L38 12 V34 L20 44.5 L2 34 V12 Z",
+  pennant: "M3 2 H37 V31 L20 44.5 L3 31 Z",
+  square: "M6 3 H34 Q38 3 38 7 V39 Q38 43 34 43 H6 Q2 43 2 39 V7 Q2 3 6 3 Z"
 };
-const CREST_PATTERNS = { none: "Plain", stripe: "Centre stripe", stripes: "Stripes", band: "Band", diag: "Diagonal", halves: "Halves", quarters: "Quarters", hoops: "Hoops", chevron: "Chevron" };
+const CREST_PATTERNS = { none: "Plain", stripe: "Centre stripe", stripes: "Stripes", band: "Band", diag: "Diagonal", halves: "Halves", quarters: "Quarters", hoops: "Hoops", chevron: "Chevron", chief: "Top bar", base: "Bottom", ring: "Ring", cross: "Cross", saltire: "Diagonal cross", split: "Diagonal halves", checks: "Checks", rays: "Rays", lozenge: "Lozenges" };
+const CREST_BORDERS = { single: "Single line", double: "Double line", bold: "Bold", none: "No border" };
+const starPts = (cx, cy, r, n = 5, q = .42) => Array.from({ length: n * 2 }, (_, i) => { const a = Math.PI * i / n - Math.PI / 2, w = i % 2 ? r * q : r; return round1(cx + Math.cos(a) * w) + " " + round1(cy + Math.sin(a) * w); }).join(" L");
+const spokes = (cx, cy, a, b, n, w, col) => Array.from({ length: n }, (_, i) => { const t = Math.PI * 2 * i / n - Math.PI / 2; return `M${round1(cx + Math.cos(t) * a)} ${round1(cy + Math.sin(t) * a)} L${round1(cx + Math.cos(t) * b)} ${round1(cy + Math.sin(t) * b)}`; }).join(" ").replace(/^(.*)$/, `<path d="$1" stroke="${col}" stroke-width="${w}" fill="none" stroke-linecap="round"/>`);
+/* emblems on a 24 × 24 field: f = emblem colour, b = colour behind it */
+const emP = (d, c, x = "") => `<path d="${d}" fill="${c}" ${x}/>`, emC = (x, y, r, c) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/>`, emL = (d, c, w) => `<path d="${d}" stroke="${c}" stroke-width="${w}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
 const CREST_ICONS = {
-  none: "", star: "M20 12 L22.6 18.2 L29.3 18.6 L24.2 22.9 L25.8 29.4 L20 25.8 L14.2 29.4 L15.8 22.9 L10.7 18.6 L17.4 18.2 Z",
-  ball: "M20 13 A9 9 0 1 1 19.99 13 Z M20 17.5 L23.4 20 L22.1 24 L17.9 24 L16.6 20 Z",
-  crown: "M11 27 L11 17 L15.5 21.5 L20 14 L24.5 21.5 L29 17 L29 27 Z",
-  tower: "M13 30 V16 H15.5 V13.5 H18 V16 H22 V13.5 H24.5 V16 H27 V30 H22.5 V25 A2.5 2.5 0 0 0 17.5 25 V30 Z",
-  wave: "M9 22 Q12.5 18 16 22 T23 22 T30 22 T31 22 V25 Q27.5 21 24 25 T17 25 T10 25 Z M9 28 Q12.5 24 16 28 T23 28 T31 28 V31 Q27.5 27 24 31 T17 31 T9 31 Z",
-  leaf: "M20 12 C28 15 30 24 20 32 C10 24 12 15 20 12 Z",
-  eagle: "M20 14 L22.5 18 L30 16 L26 22 L29 26 L23 25 L20 31 L17 25 L11 26 L14 22 L10 16 L17.5 18 Z",
-  anchor: "M19 12 H21 V14.5 A2 2 0 1 1 19 14.5 Z M19 16 H21 V28 Q26 27 27 22 L29 23 Q27 31 20 31 Q13 31 11 23 L13 22 Q14 27 19 28 Z"
+  none: null,
+  star: f => emP("M" + starPts(12, 12.6, 11) + " Z", f),
+  ball: (f, b) => emC(12, 12, 10.5, f) + emP("M" + Array.from({ length: 5 }, (_, i) => { const a = Math.PI * 2 * i / 5 - Math.PI / 2; return round1(12 + Math.cos(a) * 4.2) + " " + round1(12 + Math.sin(a) * 4.2); }).join(" L") + " Z", b) + spokes(12, 12, 4.2, 7.6, 5, 1.3, b) + Array.from({ length: 5 }, (_, i) => { const a = Math.PI * 2 * i / 5 - Math.PI / 2, p = (t, r) => round1(12 + Math.cos(a + t) * r) + " " + round1(12 + Math.sin(a + t) * r); return emP(`M${p(0, 7.4)} L${p(.36, 9.9)} L${p(-.36, 9.9)} Z`, b); }).join(""),
+  crown: (f, b) => emP("M3 18 L1.8 6.5 L7.3 11 L12 3.5 L16.7 11 L22.2 6.5 L21 18 Z", f) + emP("M3.2 19.3 H20.8 V22 H3.2 Z", f) + emC(1.8, 5.6, 1.6, f) + emC(12, 2.8, 1.7, f) + emC(22.2, 5.6, 1.6, f) + emC(12, 14.6, 1.5, b) + emC(7.2, 15.2, 1.1, b) + emC(16.8, 15.2, 1.1, b),
+  tower: (f, b) => emP("M6 22 V11 L4.5 9.5 V3 H7.5 V5.2 H10.4 V3 H13.6 V5.2 H16.5 V3 H19.5 V9.5 L18 11 V22 Z", f) + emP("M9.6 22 V17.4 A2.4 2.4 0 0 1 14.4 17.4 V22 Z M11.2 9 H12.8 V13 H11.2 Z", b),
+  castle: (f, b) => emP("M1.5 22 V7 H3.5 V9 H5.3 V7 H7.3 V13 H9 V4 H10.8 V6 H13.2 V4 H15 V13 H16.7 V7 H18.7 V9 H20.5 V7 H22.5 V22 Z", f) + emP("M9.6 22 V18.2 A2.4 2.4 0 0 1 14.4 18.2 V22 Z M3.7 12 H5.1 V15 H3.7 Z M18.9 12 H20.3 V15 H18.9 Z M11.3 8.5 H12.7 V12 H11.3 Z", b),
+  wave: f => [4.5, 10.5, 16.5].map(y => emL(`M1.5 ${y + 2} Q4.5 ${y - 2.6} 8 ${y + 1} T15 ${y + 1} T22.5 ${y}`, f, 2.7)).join(""),
+  leaf: (f, b) => emP("M12 1 L14.4 6 L18 4.6 L17.4 9.4 L22.6 9 L19.6 13 L22 15.6 L14 17.4 H10 L2 15.6 L4.4 13 L1.4 9 L6.6 9.4 L6 4.6 L9.6 6 Z", f) + emL("M12 8 V22.4", f, 1.7) + emL("M12 7 V16.6 M12 13.5 L7.5 10.8 M12 13.5 L16.5 10.8", b, .9),
+  eagle: (f, b) => emP("M12 3 C13.8 3 14.7 4.2 14.6 5.8 L14.5 7.4 C18 7.6 21 5.4 23 2 C23.4 5 23 7 22.2 8.6 L20.8 8.9 L21.2 10.6 L19.4 11 L19.4 12.8 L17.2 12.7 C16.6 13.6 15.8 14.3 15 14.7 L17.4 19.4 L14.4 18.6 L12 22.6 L9.6 18.6 L6.6 19.4 L9 14.7 C8.2 14.3 7.4 13.6 6.8 12.7 L4.6 12.8 L4.6 11 L2.8 10.6 L3.2 8.9 L1.8 8.6 C1 7 .6 5 1 2 C3 5.4 6 7.6 9.5 7.4 L9.4 5.8 C9.2 5 8.4 4.9 7.6 5.4 C8 3.8 10 3 12 3 Z", f) + emC(11.6, 5, .75, b) + emL("M10.4 10.4 L12 11.6 L13.6 10.4 M10.6 13 L12 14.2 L13.4 13", b, .9),
+  lion: (f, b) => emP("M" + starPts(12, 12, 11.4, 13, .8) + " Z", f) + emP("M12 5.6 C16 5.6 17.6 8 17.4 11 C17.2 14.6 15 18.6 12 18.6 C9 18.6 6.8 14.6 6.6 11 C6.4 8 8 5.6 12 5.6 Z", b) + emP("M7.9 9.6 L11 10.6 L10.4 12 L8.3 11.4 Z M16.1 9.6 L13 10.6 L13.6 12 L15.7 11.4 Z M10.2 13.6 H13.8 L12 15.7 Z", f) + emL("M12 15.6 V16.7 M10 17 Q11.3 17.4 12 16.6 Q12.7 17.4 14 17", f, .85),
+  bull: (f, b) => emP("M1.6 2.4 C.6 7.8 3 10.8 7 10.9 L4.4 12.6 L7.7 13.4 L8.8 18.2 Q9.6 21.8 12 21.8 Q14.4 21.8 15.2 18.2 L16.3 13.4 L19.6 12.6 L17 10.9 C21 10.8 23.4 7.8 22.4 2.4 C21 6.2 18.8 7.4 15.4 7.2 H8.6 C5.2 7.4 3 6.2 1.6 2.4 Z", f) + emP("M8.4 11.8 L11 13 L10.4 14.2 L8.7 13.5 Z M15.6 11.8 L13 13 L13.6 14.2 L15.3 13.5 Z", b) + emC(10.7, 18.9, .75, b) + emC(13.3, 18.9, .75, b),
+  bear: (f, b) => emC(5, 5.4, 3.3, f) + emC(19, 5.4, 3.3, f) + emC(5, 5.4, 1.4, b) + emC(19, 5.4, 1.4, b) + emP("M12 2.8 C18 2.8 21 7 20.6 12 C20.3 17.6 16.6 21.6 12 21.6 C7.4 21.6 3.7 17.6 3.4 12 C3 7 6 2.8 12 2.8 Z", f) + `<ellipse cx="12" cy="16" rx="4.5" ry="3.8" fill="${b}"/>` + emP("M10 13.8 H14 L12 16.2 Z", f) + emL("M12 16 V17.6 M10.2 18.2 Q12 19 13.8 18.2", f, .9) + emC(8.3, 10.2, 1.1, b) + emC(15.7, 10.2, 1.1, b),
+  wolf: (f, b) => emP("M3 1.6 L8.6 6.4 H15.4 L21 1.6 L21.4 10.4 L23 13.4 L18.6 15 L15 20 L12 22.6 L9 20 L5.4 15 L1 13.4 L2.6 10.4 Z", f) + emP("M5.6 10 L10.2 12.2 L9.2 13.6 L6.4 12.6 Z M18.4 10 L13.8 12.2 L14.8 13.6 L17.6 12.6 Z M10.4 18.4 H13.6 L12 20.6 Z M4.6 4.8 L7 7 L4.8 8.4 Z M19.4 4.8 L17 7 L19.2 8.4 Z", b),
+  horse: (f, b) => emP("M7.2 22 C7.4 17.4 11.6 16 12 12.6 C10.8 13.6 9.6 13.8 8.4 13.8 L5.6 16.2 L2.8 14 C3.6 10.4 5.6 6.8 8.8 4.8 L9 1.6 L11.8 3.8 C17.6 4 21.4 9 21 16 L20.6 22 Z", f) + emC(9.4, 8.2, .95, b) + emL("M14.2 5.6 C17.4 8 18.6 12 18 18.6", b, 1),
+  bee: (f, b) => `<ellipse cx="12" cy="14.6" rx="4.9" ry="7.6" fill="${f}"/>` + emC(12, 6, 3.1, f) + emL("M10.8 3.4 L8.8 1.2 M13.2 3.4 L15.2 1.2", f, 1) + emP("M7.6 11.6 C2.6 12.6 .4 9.6 1.4 6.6 C5 5.6 8.2 7.8 8.8 10.4 Z M16.4 11.6 C21.4 12.6 23.6 9.6 22.6 6.6 C19 5.6 15.8 7.8 15.2 10.4 Z", f) + emP("M7.4 12.4 H16.6 V14.4 H7.2 Z M7.3 16.6 H16.7 L16.2 18.6 H7.8 Z", b),
+  fish: (f, b) => emP("M1.4 12 C5 5.4 12.6 4.6 17.4 10.4 L22.8 6.4 L21.4 12 L22.8 17.6 L17.4 13.6 C12.6 19.4 5 18.6 1.4 12 Z", f) + emC(5.8, 11.2, 1.1, b) + emL("M9.4 8.6 Q11.4 12 9.4 15.4 M12.8 9.8 Q14 12 12.8 14.2", b, 1),
+  ship: (f, b) => emP("M1.8 15.6 H22.2 L19 21.4 H5 Z", f) + emP("M11.2 1.6 V14 H3.6 C5.4 9 8 5 11.2 1.6 Z M13 3.8 C17.6 6.4 20 10 20.8 14 H13 Z", f) + emL("M5.6 18.4 H18.4", b, .9),
+  anchor: f => emL("M12 7 V20.6 M7.4 10 H16.6", f, 2.1) + `<circle cx="12" cy="4.2" r="2.5" fill="none" stroke="${f}" stroke-width="1.9"/>` + emL("M3.8 14.6 C4.4 18.8 7.6 21 12 21 C16.4 21 19.6 18.8 20.2 14.6", f, 2.1) + emP("M1.6 16.4 L4 11.8 L6.8 16 Z M22.4 16.4 L20 11.8 L17.2 16 Z", f),
+  key: (f, b) => emC(12, 6.2, 5, f) + emC(12, 6.2, 2.2, b) + emP("M10.8 10 H13.2 V22.6 H10.8 Z M13.2 15.2 H17.4 V17.4 H13.2 Z M13.2 19.4 H18.6 V21.8 H13.2 Z", f),
+  wheel: (f, b) => `<circle cx="12" cy="12" r="9.2" fill="none" stroke="${f}" stroke-width="2.8"/>` + spokes(12, 12, 2, 8.6, 6, 1.9, f) + emC(12, 12, 3, f) + emC(12, 12, 1.1, b),
+  cannon: (f, b) => `<g transform="rotate(-16 12 11)">${emP("M2 7.6 L19.6 8.8 V13.2 L2 14.4 Q.4 11 2 7.6 Z M19.4 7.8 H22 V14.2 H19.4 Z", f)}</g>` + emC(9, 16.6, 4.9, f) + emC(9, 16.6, 3.2, b) + spokes(9, 16.6, 0, 4, 6, 1, f),
+  hammer: (f, b) => [45, -45].map(r => `<g transform="rotate(${r} 12 12)">${emP("M10.8 4 H13.2 V23 H10.8 Z", f, `stroke="${b}" stroke-width=".7"`)}${emP("M6.4 1.4 H17.6 V6.8 H6.4 Z", f, `stroke="${b}" stroke-width=".7"`)}</g>`).join(""),
+  trident: f => emL("M12 2.6 V22.4 M5 4.4 V8.6 Q5 13 12 13 Q19 13 19 8.6 V4.4 M8.6 18 H15.4", f, 2) + emP("M12 .4 L14.4 4.4 H9.6 Z M5 1.6 L7.2 5.4 H2.8 Z M19 1.6 L21.2 5.4 H16.8 Z", f),
+  flame: (f, b) => emP("M12.6 .8 C14 5.4 20 8 20 14.6 C20 19.4 16.4 22.8 12 22.8 C7.6 22.8 4 19.4 4 14.8 C4 11.4 6 9.4 7 6.8 C8.2 8 8.8 9 9 10.4 C11.2 8 12.6 4.8 12.6 .8 Z", f) + emP("M12.2 11.4 C13 14 15.8 15 15.8 18 C15.8 20.2 14.2 21.4 12 21.4 C9.8 21.4 8.2 20.2 8.2 18 C8.2 15.6 11.2 14.4 12.2 11.4 Z", b),
+  bolt: f => emP("M14.6 .8 L4 13.4 H10.8 L8.6 23.2 L20 9.6 H13 Z", f),
+  sun: f => emC(12, 12, 5, f) + spokes(12, 12, 7.4, 10.6, 12, 1.8, f),
+  mountain: (f, b) => emP("M.8 20.6 L8.6 4.4 L13 12.2 L15.8 8 L23.2 20.6 Z", f) + emP("M8.6 6.8 L11 11.2 L9.4 10.4 L8.2 12 L7 10.4 L6.4 11.4 Z M15.8 10.2 L17.8 13.6 L16.2 13 L15 14 L14.4 12.4 Z", b),
+  pine: f => emP("M12 1 L17.4 8 H14.8 L19.4 13.6 H16 L21 19.4 H13.4 V23 H10.6 V19.4 H3 L8 13.6 H4.6 L9.2 8 H6.6 Z", f),
+  tree: (f, b) => emC(12, 8, 6.4, f) + emC(6.6, 11, 4.4, f) + emC(17.4, 11, 4.4, f) + emP("M10.6 13 H13.4 L13.8 20 L17.4 22.6 H6.6 L10.2 20 Z", f) + emL("M12 16 V9.6 M12 13.4 L9 10.8 M12 12.4 L15 9.8", b, .9),
+  palm: f => emP("M11.4 9 Q14 15 12.4 22.8 H15.4 Q16.4 15 13 8.6 Z", f) + emL("M12.2 8.4 Q7 4.6 2.4 9.4 M12.2 8.4 Q8.4 .8 3.8 3 M12.2 8.4 Q13.4 .4 19 2.2 M12.2 8.4 Q18.4 4.4 22 9.6 M12.2 8.4 Q7.2 9.2 6 14", f, 2.1),
+  lily: (f, b) => emP("M12 .8 C15.4 4.6 15.6 8.6 13.8 13 H10.2 C8.4 8.6 8.6 4.6 12 .8 Z M9 13 C8.6 9 5.4 6.6 3 8.4 C.8 10.2 1.6 13.6 4.6 13.8 C4 12.2 5.6 11.4 6.4 13 Z M15 13 C15.4 9 18.6 6.6 21 8.4 C23.2 10.2 22.4 13.6 19.4 13.8 C20 12.2 18.4 11.4 17.6 13 Z M6 14 H18 V16.2 H6 Z M10.4 16.8 H13.6 L15 20.4 L12 23.2 L9 20.4 Z M8.8 16.8 L5.4 20.6 L8 20.8 L9.8 17.4 Z M15.2 16.8 L18.6 20.6 L16 20.8 L14.2 17.4 Z", f),
+  rose: (f, b) => Array.from({ length: 5 }, (_, i) => { const a = Math.PI * 2 * i / 5 - Math.PI / 2; return emC(round1(12 + Math.cos(a) * 6), round1(12 + Math.sin(a) * 6), 4.9, f); }).join("") + Array.from({ length: 5 }, (_, i) => { const a = Math.PI * 2 * (i + .5) / 5 - Math.PI / 2; return emL(`M12 12 L${round1(12 + Math.cos(a) * 7)} ${round1(12 + Math.sin(a) * 7)}`, b, .9); }).join("") + emC(12, 12, 3.3, b) + emC(12, 12, 2.1, f),
+  cross: f => emP("M8.8 1.4 H15.2 L13.6 10.4 L22.6 8.8 V15.2 L13.6 13.6 L15.2 22.6 H8.8 L10.4 13.6 L1.4 15.2 V8.8 L10.4 10.4 Z", f),
+  diamond: (f, b) => emP("M12 1 L22.6 12 L12 23 L1.4 12 Z", f) + emP("M12 5.4 L18.4 12 L12 18.6 L5.6 12 Z", b) + emP("M12 8.8 L15.2 12 L12 15.2 L8.8 12 Z", f),
+  bridge: (f, b) => emP("M1 12.4 H23 V15 H1 Z M5 4 H7.6 V21.4 H5 Z M16.4 4 H19 V21.4 H16.4 Z", f) + emL("M6.3 5 Q12 14.6 17.7 5 M6.3 5 Q4.4 10.4 1.2 11.8 M17.7 5 Q19.6 10.4 22.8 11.8", f, 1.2) + emL("M2 19.8 Q4.5 18 7 19.8 T12 19.8 T17 19.8 T22 19.8", f, 1.3),
+  cathedral: (f, b) => emP("M3.4 22.4 V10.6 L6.4 1 L9.4 10.6 V13 L12 9.6 L14.6 13 V10.6 L17.6 1 L20.6 10.6 V22.4 Z", f) + emP("M10.2 22.4 V18.6 Q12 15.4 13.8 18.6 V22.4 Z M5.6 12.4 H7.2 V17 H5.6 Z M16.8 12.4 H18.4 V17 H16.8 Z", b),
+  lighthouse: (f, b) => emP("M8.6 22.4 L10 8.6 H14 L15.4 22.4 Z M9 7 H15 V8.8 H9 Z M10 3.6 H14 V7 H10 Z M9.4 3.6 L12 1 L14.6 3.6 Z", f) + emP("M9.6 12 H14.4 L14.7 14.6 H9.3 Z M9 17.4 H15 L15.2 20 H8.8 Z", b) + emL("M7.4 4.4 L2 2.4 M7.4 6 L2 7.4 M16.6 4.4 L22 2.4 M16.6 6 L22 7.4", f, 1.3)
 };
+const CREST_ICON_NAMES = { none: "Letters only", anchor: "Ship's anchor", star: "Star", ball: "Ball", crown: "Crown", tower: "Tower", castle: "Castle", wave: "Wave", leaf: "Leaf", eagle: "Eagle", lion: "Lion", bull: "Bull", bear: "Bear", wolf: "Wolf", horse: "Horse", bee: "Bee", fish: "Fish", ship: "Ship", key: "Key", wheel: "Wheel", cannon: "Cannon", hammer: "Hammers", trident: "Trident", flame: "Flame", bolt: "Lightning", sun: "Sun", mountain: "Mountains", pine: "Fir tree", tree: "Tree", palm: "Palm tree", lily: "Lily", rose: "Rose", cross: "Cross", diamond: "Diamond", bridge: "Bridge", cathedral: "Cathedral", lighthouse: "Lighthouse" };
 let CREST_UID = 0;
+/* every club without its own design gets a fixed one, chosen by its id */
+const crestInk = (a, b) => Math.abs(luma(a) - luma(b)) > .28 ? b : luma(a) > .55 ? "#1b1b1b" : "#ffffff";
 function defaultCrest(c) {
-  const v = hashStr(c.id) % 4;
-  return { shape: v === 3 ? "classic" : "shield", pattern: ["none", "stripe", "band", "diag"][v], c1: c.colors[0], c2: c.colors[1], c3: luma(c.colors[0]) > .6 ? "#1b1b1b" : "#ffffff", icon: "none", text: c.short };
+  const h = hashStr((c.seed || c.id) + "crest"), at = (n, s) => Math.floor(h / s) % n, [a, b] = c.colors;
+  const shape = ["shield", "classic", "round", "modern", "swiss", "badge", "curved", "round", "oval", "shield", "pennant", "hexagon"][at(12, 1)];
+  const pattern = ["none", "chief", "ring", "stripe", "halves", "diag", "none", "base", "band", "split", "stripes", "chevron", "quarters", "ring"][at(14, 13)];
+  const icons = Object.keys(CREST_ICONS).slice(1), icon = c.emblem && CREST_ICONS[c.emblem] ? c.emblem : at(10, 191) < 7 ? icons[at(icons.length, 1931)] : "none";
+  const k = { shape: icon === "none" && shape === "round" ? "shield" : shape, pattern, c1: a, c2: b, icon, text: c.short, border: ["single", "double", "bold", "double"][at(4, 71)] };
+  const back = crestBack(k); k.c3 = crestInk(back, back === b ? a : b); return k;
 }
+/* the colour that lies behind the emblem */
+function crestBack(k) { return ["stripe", "band", "ring", "cross", "lozenge"].includes(k.pattern) ? k.c2 : k.c1; }
 function crestPattern(k) {
-  const b = k.c2;
+  const b = k.c2, p = (d, x = "") => `<path d="${d}" fill="${b}" ${x}/>`;
   switch (k.pattern) {
-    case "stripe": return `<path d="M14 0 H26 V46 H14 Z" fill="${b}"/>`;
-    case "stripes": return `<path d="M6 0 H11 V46 H6 Z M17.5 0 H22.5 V46 H17.5 Z M29 0 H34 V46 H29 Z" fill="${b}"/>`;
-    case "band": return `<path d="M0 16 H40 V26 H0 Z" fill="${b}"/>`;
-    case "diag": return `<path d="M0 6 L6 0 L40 34 L40 44 L36 46 L0 12 Z" fill="${b}"/>`;
-    case "halves": return `<path d="M20 0 H40 V46 H20 Z" fill="${b}"/>`;
-    case "quarters": return `<path d="M20 0 H40 V23 H20 Z M0 23 H20 V46 H0 Z" fill="${b}"/>`;
-    case "hoops": return `<path d="M0 9 H40 V15 H0 Z M0 21 H40 V27 H0 Z M0 33 H40 V39 H0 Z" fill="${b}"/>`;
-    case "chevron": return `<path d="M0 14 L20 26 L40 14 V22 L20 34 L0 22 Z" fill="${b}"/>`;
+    case "stripe": return p("M11 0 H29 V46 H11 Z");
+    case "stripes": return p("M6 0 H11 V46 H6 Z M17.5 0 H22.5 V46 H17.5 Z M29 0 H34 V46 H29 Z");
+    case "band": return p("M0 13 H40 V31 H0 Z");
+    case "diag": return p("M0 6 L6 0 L40 34 L40 44 L36 46 L0 12 Z");
+    case "halves": return p("M20 0 H40 V46 H20 Z");
+    case "quarters": return p("M20 0 H40 V23 H20 Z M0 23 H20 V46 H0 Z");
+    case "hoops": return p("M0 9 H40 V15 H0 Z M0 21 H40 V27 H0 Z M0 33 H40 V39 H0 Z");
+    case "chevron": return p("M0 25 L20 37 L40 25 V32 L20 44 L0 32 Z");
+    case "chief": return p("M0 0 H40 V12.5 H0 Z");
+    case "base": return p("M0 31 Q20 25 40 31 V46 H0 Z");
+    case "ring": return `<circle cx="20" cy="22" r="13.2" fill="${b}"/>`;
+    case "cross": return p("M14 0 H26 V46 H14 Z M0 16 H40 V28 H0 Z");
+    case "saltire": return p("M-2 4 L4 -2 L20 17 L36 -2 L42 4 L25 23 L42 42 L36 48 L20 29 L4 48 L-2 42 L15 23 Z");
+    case "split": return p("M40 0 V46 H0 Z");
+    case "checks": return p(Array.from({ length: 30 }, (_, i) => (i % 5 + Math.floor(i / 5)) % 2 ? `M${i % 5 * 8} ${Math.floor(i / 5) * 8} h8 v8 h-8 Z` : "").join(""));
+    case "rays": return p(Array.from({ length: 8 }, (_, i) => { const a = Math.PI * i / 4, q = t => `${round1(20 + Math.cos(t) * 40)} ${round1(22 + Math.sin(t) * 40)}`; return `M20 22 L${q(a)} L${q(a + Math.PI / 8)} Z`; }).join(""));
+    case "lozenge": return p("M20 5 L35 22 L20 39 L5 22 Z");
   }
   return "";
 }
 function crestSvg(k, size) {
-  const id = "cr" + (++CREST_UID); const shape = CREST_SHAPES[k.shape] || CREST_SHAPES.shield; const h = Math.round(size * 1.15);
-  const icon = CREST_ICONS[k.icon] ? `<path d="${CREST_ICONS[k.icon]}" fill="${k.c3}" fill-rule="evenodd"/>` : "";
-  const txt = size >= 30 && k.text && !CREST_ICONS[k.icon] ? `<text x="20" y="27" text-anchor="middle" font-family="Barlow Condensed,Barlow,sans-serif" font-weight="700" font-size="${k.text.length > 3 ? 9 : 11.5}" fill="${k.c3}">${esc(k.text.slice(0, 4))}</text>` : size >= 30 && k.text && CREST_ICONS[k.icon] ? `<text x="20" y="40" text-anchor="middle" font-family="Barlow Condensed,Barlow,sans-serif" font-weight="700" font-size="6.5" fill="${k.c3}">${esc(k.text.slice(0, 5))}</text>` : "";
-  return `<svg class="crest" width="${size}" height="${h}" viewBox="0 0 40 46" aria-hidden="true"><defs><clipPath id="${id}"><path d="${shape}"/></clipPath></defs><g clip-path="url(#${id})"><rect width="40" height="46" fill="${k.c1}"/>${crestPattern(k)}</g>${icon}${txt}<path d="${shape}" fill="none" stroke="${luma(k.c1) > .8 ? "#9aa3ab" : k.c2}" stroke-width="2"/></svg>`;
+  const id = "cr" + (++CREST_UID); const shape = CREST_SHAPES[k.shape] || CREST_SHAPES.shield; const h = Math.round(size * 1.15), big = size >= 30, fine = size >= 44;
+  const back = crestBack(k), E = CREST_ICONS[k.icon], c2 = k.c2, line = luma(k.c1) > .8 && luma(c2) > .7 ? "#8d979f" : c2, F = 'text-anchor="middle" font-family="Barlow Condensed,Barlow,sans-serif" font-weight="700"';
+  const txt = String(k.text || "").slice(0, 5), chief = k.pattern === "chief", base = k.pattern === "base", busy = ["stripes", "hoops", "quarters", "halves", "checks", "rays", "diag", "split", "saltire"].includes(k.pattern);
+  const halo = busy ? `style="paint-order:stroke" stroke="${back}" stroke-width="${E ? 1.6 : 2.6}" stroke-linejoin="round"` : "";
+  let s = "";
+  const low = fine && txt && !chief, narrow = ["diamond", "pennant", "modern", "badge", "hexagon"].includes(k.shape), tb = ["stripe", "cross", "base"].includes(k.pattern) ? c2 : k.c1;
+  if (E) { const w = low ? .72 : big ? .8 : .98, cy = (chief ? 26 : base ? 17 : k.shape === "round" || k.shape === "diamond" ? 21 : 20.5) - (low && !base ? 2 : 0), art = `transform="translate(${round1(20 - 12 * w)} ${round1(cy - 12 * w)}) scale(${w})"`; if (busy) s += `<circle cx="20" cy="${cy}" r="${low ? 10.6 : big ? 11.4 : 13}" fill="${k.c1}"/>`; s += `<g ${art}>${E(k.c3, busy ? k.c1 : back)}</g>`;
+    if (fine && txt) s += chief ? `<text x="20" y="11" ${F} font-size="6.6" fill="${crestInk(c2, k.c1)}">${esc(txt)}</text>` : `<text x="20" y="${narrow ? 36 : k.shape === "round" ? 36.6 : 37}" ${F} font-size="${txt.length > 4 ? 4.8 : 6}" fill="${crestInk(tb, tb === c2 ? k.c1 : c2)}" ${busy || k.pattern === "ring" || k.pattern === "lozenge" ? `style="paint-order:stroke" stroke="${k.c1}" stroke-width="2" stroke-linejoin="round"` : ""}>${esc(txt)}</text>`; }
+  else if (big && txt) s += `<text x="20" y="${chief ? 30.5 : base ? 22 : 27}" ${F} font-size="${txt.length > 3 ? 10 : 13}" fill="${k.c3}" ${halo}>${esc(txt)}</text>`;
+  if (s && k.border !== "none" && k.border !== "single" && size >= 20) s = `<g transform="translate(20 22) scale(.9) translate(-20 -22)">${s}</g>`;
+  const bd = k.border || "single", stars = clamp(+k.stars || 0, 0, 3);
+  const edge = bd === "none" ? "" : bd === "double" && size >= 20 ? `<path d="${shape}" fill="none" stroke="${k.c1}" stroke-width="5.6"/><path d="${shape}" fill="none" stroke="${line}" stroke-width="3"/><g transform="translate(20 23) scale(.83) translate(-20 -23)"><path d="${shape}" fill="none" stroke="${line}" stroke-width="1"/></g>` : `<path d="${shape}" fill="none" stroke="${line}" stroke-width="${bd === "bold" ? 6 : 3}"/>`;
+  return `<svg class="crest" width="${size}" height="${h}" viewBox="0 ${stars && big ? -9 : 0} 40 ${stars && big ? 55 : 46}" aria-hidden="true"><defs><clipPath id="${id}"><path d="${shape}"/></clipPath></defs><g clip-path="url(#${id})"><rect width="40" height="46" fill="${k.c1}"/>${crestPattern(k)}${s}${fine ? `<path d="M0 0 H40 V13 Q20 24 0 17 Z" fill="#fff" fill-opacity=".09"/>` : ""}${edge}</g><path d="${shape}" fill="none" stroke="#000" stroke-opacity=".3" stroke-width=".7"/>${stars && big ? [[20], [15, 25], [10.5, 20, 29.5]][stars - 1].map(x => `<path d="M${starPts(x, -4, 4.2)} Z" fill="#d9a520"/>`).join("") : ""}</svg>`;
 }
 
 /* ---------- kits ---------- */
-const KIT_TEMPLATES = { plain: "Plain", stripes: "Stripes", pinstripes: "Pinstripes", hoops: "Hoops", halves: "Halves", sash: "Sash", quarters: "Quarters", chevron: "Chevron", band: "Chest band" };
+const KIT_TEMPLATES = { plain: "Plain", stripes: "Stripes", pinstripes: "Pinstripes", hoops: "Hoops", thinhoops: "Thin hoops", halves: "Halves", sash: "Sash", quarters: "Quarters", chevron: "Chevron", band: "Chest band", centre: "Centre stripe", cross: "Cross", checks: "Checks", diagonal: "Diagonal halves", shoulders: "Shoulders", sides: "Side panels", fade: "Fade" };
+const KIT_COLLARS = { round: "Round neck", vneck: "V-neck", polo: "Polo collar" };
 const SHIRT = "M30 8 L42 4 Q50 11 58 4 L70 8 L93 22 L85 39 L74 34 V93 H26 V34 L15 39 L7 22 Z";
 function defaultKits(c) {
-  const v = hashStr(c.id + "k") % 4; const [a, b] = c.colors;
-  return { home: { tpl: ["plain", "stripes", "hoops", "plain"][v], c1: a, c2: b, sleeves: v === 3 ? b : a, collar: b }, away: { tpl: "plain", c1: luma(a) > .7 ? "#1b2433" : "#f4f4f2", c2: a, sleeves: luma(a) > .7 ? "#1b2433" : "#f4f4f2", collar: a } };
+  const h = hashStr((c.seed || c.id) + "k"), v = h % 4, [a, b] = c.colors, light = luma(a) > .7;
+  const home = { tpl: c.seed ? REAL_KITS[c.seed.split(" ")[0]] || "plain" : ["plain", "stripes", "hoops", "plain", "band", "sash", "halves", "pinstripes", "centre", "shoulders", "sides", "plain"][Math.floor(h / 4) % 12], c1: a, c2: b, sleeves: v === 3 ? b : a, collar: b, neck: ["round", "vneck", "polo"][Math.floor(h / 64) % 3], shorts: v === 1 ? b : v === 2 && !light ? "#f4f4f2" : a, socks: v === 0 ? b : a };
+  const a1 = light ? "#1b2433" : "#f4f4f2"; return { home, away: { tpl: ["plain", "plain", "band", "sash"][Math.floor(h / 256) % 4], c1: a1, c2: a, sleeves: a1, collar: a, neck: home.neck, shorts: a1, socks: v % 2 ? a : a1 } };
 }
 function kitsOf(c) { c = idSrc(c); return c.kits || (c.kits = defaultKits(c)); }
-function kitPattern(k) {
+function kitPattern(k, id) {
   const b = k.c2;
   switch (k.tpl) {
     case "stripes": return `<path d="M30 0 H38 V100 H30 Z M46 0 H54 V100 H46 Z M62 0 H70 V100 H62 Z" fill="${b}"/>`;
     case "pinstripes": return [32, 38, 44, 50, 56, 62, 68].map(x => `<rect x="${x}" width="1.4" height="100" fill="${b}"/>`).join("");
     case "hoops": return `<path d="M0 30 H100 V40 H0 Z M0 50 H100 V60 H0 Z M0 70 H100 V80 H0 Z" fill="${b}"/>`;
+    case "thinhoops": return `<path d="${[22, 30, 38, 46, 54, 62, 70, 78, 86].map(y => `M0 ${y} H100 v2.6 H0 Z`).join(" ")}" fill="${b}"/>`;
     case "halves": return `<path d="M50 0 H100 V100 H50 Z" fill="${b}"/>`;
-    case "sash": return `<path d="M26 34 L40 34 L74 80 V93 L64 93 Z" fill="${b}"/>`;
+    case "sash": return `<path d="M26 20 L38 12 L74 72 V90 Z" fill="${b}"/>`;
     case "quarters": return `<path d="M50 0 H100 V52 H50 Z M0 52 H50 V100 H0 Z" fill="${b}"/>`;
     case "chevron": return `<path d="M26 34 L50 56 L74 34 V46 L50 68 L26 46 Z" fill="${b}"/>`;
     case "band": return `<path d="M0 42 H100 V56 H0 Z" fill="${b}"/>`;
+    case "centre": return `<path d="M42 0 H58 V100 H42 Z" fill="${b}"/>`;
+    case "cross": return `<path d="M44 0 H56 V100 H44 Z M0 38 H100 V50 H0 Z" fill="${b}"/>`;
+    case "checks": return `<path d="${Array.from({ length: 36 }, (_, i) => (i % 4 + Math.floor(i / 4)) % 2 ? "" : `M${26 + i % 4 * 12} ${4 + Math.floor(i / 4) * 11} h12 v11 h-12 Z`).join("")}" fill="${b}"/>`;
+    case "diagonal": return `<path d="M100 0 V100 H26 L74 0 Z" fill="${b}"/>`;
+    case "shoulders": return `<path d="M0 0 H100 V26 Q50 34 0 26 Z" fill="${b}"/>`;
+    case "sides": return `<path d="M26 34 Q36 60 33 93 H26 Z M74 34 Q64 60 67 93 H74 Z" fill="${b}"/>`;
+    case "fade": return Array.from({ length: 8 }, (_, i) => `<rect y="${40 + i * 7}" width="100" height="7.2" fill="${b}" fill-opacity="${round1((i + 1) / 8 * 10) / 10}"/>`).join("");
   }
   return "";
 }
-function kitSvg(k, size, sponsor, num) {
-  const id = "kt" + (++CREST_UID); const ink = luma(k.c1) > .6 ? "#1b1b1b" : "#ffffff";
-  const sp = sponsor ? `<text x="50" y="${k.tpl === "band" ? 60 : 55}" text-anchor="middle" font-family="Barlow Condensed,Barlow,sans-serif" font-weight="700" font-size="${sponsor.length > 12 ? 6.5 : 8.5}" fill="${k.tpl === "band" ? (luma(k.c2) > .6 ? "#1b1b1b" : "#fff") : ink}" style="paint-order:stroke" stroke="${k.tpl === "plain" || k.tpl === "band" ? "none" : k.c1}" stroke-width="1.2">${esc(sponsor.slice(0, 22))}</text>` : "";
-  const nm = num ? `<text x="50" y="80" text-anchor="middle" font-family="Barlow Condensed,sans-serif" font-weight="700" font-size="18" fill="${ink}">${num}</text>` : "";
-  return `<svg width="${size}" height="${size}" viewBox="0 0 100 100" aria-hidden="true"><defs><clipPath id="${id}"><path d="${SHIRT}"/></clipPath></defs><g clip-path="url(#${id})"><rect width="100" height="100" fill="${k.c1}"/>${kitPattern(k)}<path d="M30 8 L7 22 L15 39 L26 34 Z M70 8 L93 22 L85 39 L74 34 Z" fill="${k.sleeves || k.c1}"/></g><path d="M42 4 Q50 11 58 4 L55 3 Q50 8 45 3 Z" fill="${k.collar || k.c2}"/><path d="${SHIRT}" fill="none" stroke="rgba(0,0,0,.35)" stroke-width="1.2"/>${sp}${nm}</svg>`;
+function shirtArt(k, size, sponsor, num) {
+  const id = "kt" + (++CREST_UID); const ink = luma(k.c1) > .6 ? "#1b1b1b" : "#ffffff", fine = size >= 44, slv = k.sleeves || k.c1, col = k.collar || k.c2, neck = k.neck || "round", block = ["band", "halves", "checks", "hoops", "stripes", "cross", "centre", "quarters", "diagonal", "fade", "thinhoops", "sash", "pinstripes"].includes(k.tpl);
+  const sInk = k.tpl === "band" ? (luma(k.c2) > .6 ? "#1b1b1b" : "#fff") : ink;
+  const sp = sponsor ? `<text x="50" y="${k.tpl === "band" ? 52 : 50}" text-anchor="middle" font-family="Barlow Condensed,Barlow,sans-serif" font-weight="700" font-size="${sponsor.length > 12 ? 6.5 : 8.5}" fill="${sInk}" style="paint-order:stroke" stroke="${!block || k.tpl === "band" ? "none" : k.c1}" stroke-width="2.4" stroke-linejoin="round">${esc(sponsor.slice(0, 22))}</text>` : "";
+  const nm = num ? `<text x="50" y="78" text-anchor="middle" font-family="Barlow Condensed,sans-serif" font-weight="700" font-size="22" fill="${ink}" style="paint-order:stroke" stroke="${block ? k.c1 : "none"}" stroke-width="3">${num}</text>` : "";
+  const collar = neck === "vneck" ? `<path d="M41 4.3 L50 18 L59 4.3 L55.6 3 L50 12 L44.4 3 Z" fill="${col}"/>` : neck === "polo" ? `<path d="M42 3.6 L39 9 L46.5 15 L50 9.4 L53.5 15 L61 9 L58 3.6 Q50 9 42 3.6 Z" fill="${col}"/><path d="M50 9.4 V21" stroke="${col}" stroke-width="2.2"/>` : `<path d="M42 4 Q50 13 58 4 L55 3 Q50 9 45 3 Z" fill="${col}" stroke="${col}" stroke-width="1.6"/>`;
+  return `<defs><clipPath id="${id}"><path d="${SHIRT}"/></clipPath></defs><g clip-path="url(#${id})"><rect width="100" height="100" fill="${k.c1}"/>${kitPattern(k)}<path d="M30 8 L7 22 L15 39 L26 34 Z M70 8 L93 22 L85 39 L74 34 Z" fill="${slv}"/>${k.tpl === "shoulders" ? `<path d="M30 8 L7 22 L10 28 L28 20 Z M70 8 L93 22 L90 28 L72 20 Z" fill="${k.c2}"/>` : ""}<path d="M12.4 33.4 L15 39 L26 34 L24.6 28.6 Z M87.6 33.4 L85 39 L74 34 L75.4 28.6 Z" fill="${col}"/>${fine ? `<path d="M26 34 Q30 62 26 93 H33 Q36 60 26 34 Z M74 34 Q70 62 74 93 H67 Q64 60 74 34 Z" fill="#000" fill-opacity=".1"/><path d="M38 93 Q44 70 40 50 Q48 72 44 93 Z M62 93 Q58 74 62 58 Q54 74 57 93 Z" fill="#000" fill-opacity=".05"/><path d="M30 8 Q27 20 26 34 M70 8 Q73 20 74 34" stroke="#000" stroke-opacity=".22" stroke-width=".9" fill="none"/>` : ""}</g>${collar}<path d="${SHIRT}" fill="none" stroke="rgba(0,0,0,.35)" stroke-width="1.2" stroke-linejoin="round"/>${sp}${nm}`;
+}
+function kitSvg(k, size, sponsor, num) { return `<svg width="${size}" height="${size}" viewBox="0 0 100 100" aria-hidden="true">${shirtArt(k, size, sponsor, num)}</svg>`; }
+/* shirt, shorts and socks */
+function kitFull(k, size, sponsor, num) {
+  const sh = k.shorts || k.c1, so = k.socks || k.c1, col = k.collar || k.c2, ol = 'stroke="rgba(0,0,0,.35)" stroke-width="1.2" stroke-linejoin="round"';
+  const sock = x => `<path d="M${x} 150 H${x + 13} L${x + 12} 178 Q${x + 12} 184 ${x + 6} 185 L${x - 5} 186 Q${x - 7} 181 ${x} 178 Z" fill="${so}" ${ol}/><path d="M${x} 150 H${x + 13} V155.5 H${x} Z" fill="${col}"/>`;
+  return `<svg width="${size}" height="${Math.round(size * 1.9)}" viewBox="0 0 100 190" aria-hidden="true">${sock(30)}${sock(58)}<path d="M27 96 H73 L79 139 H53.5 L50 116 L46.5 139 H21 Z" fill="${sh}" ${ol}/><path d="M27 96 H73 L73.5 100 H26.5 Z" fill="${col}" fill-opacity=".9"/><path d="M50 100 V116" stroke="#000" stroke-opacity=".2"/>${shirtArt(k, size, sponsor, num)}</svg>`;
+}
+/* a small generated company logo */
+function spLogo(name, size = 28) {
+  const h = hashStr(name), hue = h % 360, f = ["M4 16 L12 4 L20 16 Z", "M12 4 A8 8 0 1 1 11.9 4 Z", "M5 5 H19 V11 H5 Z M5 13 H12 V19 H5 Z", "M4 19 V11 H8 V19 Z M10 19 V7 H14 V19 Z M16 19 V4 H20 V19 Z", "M12 3 L20 12 L12 21 L4 12 Z", "M4 9 Q8 4 12 9 T20 9 V13 Q16 18 12 13 T4 13 Z", "M6 4 H10 V10 H14 V4 H18 V20 H14 V14 H10 V20 H6 Z", "M12 4 C19 5 20 13 12 20 C4 13 5 5 12 4 Z"][Math.floor(h / 360) % 8];
+  return `<svg class="splogo" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="6" fill="hsl(${hue} 42% 36%)"/><path d="${f}" fill="#fff" fill-opacity=".94"/></svg>`;
 }
 function shirtSponsorName(c) { const x = clubSponsors(c.id).find(s => s.type === "shirt" && s.until >= G.cal.season); return x && G.sponsors[x.spId] ? G.sponsors[x.spId].name : ""; }
 function kitSupplierName(c) { const x = clubSponsors(c.id).find(s => s.type === "kit" && s.until >= G.cal.season); return x && G.sponsors[x.spId] ? G.sponsors[x.spId].name : ""; }
 
+const REAL_KITS = { Naviglio: "stripes", Lombardia: "stripes", Piemonte: "stripes", Condal: "stripes", Manzanares: "stripes", "Ría": "stripes", "Heliópolis": "stripes", Donostia: "stripes", Tyneside: "stripes", Wearside: "stripes", Neckar: "band", Seine: "centre", Vallecas: "sash", Orobica: "stripes", "Due": "halves", Lanterna: "halves", Selhurst: "stripes", Thameside: "plain", Kew: "stripes", Dorset: "stripes", Riviera: "stripes", Artois: "shoulders", Moselle: "plain", Friuli: "stripes", Torre: "stripes", Secchia: "stripes", Salento: "stripes", "Álava": "stripes", "Cornellà": "stripes", Autostadt: "shoulders", Rheinwerk: "shoulders", Breisgau: "sides", Hanseat: "sides", Brenztal: "sides", Westfalia: "sides", Rocher: "diagonal" };
+
 /* ---------- Identity page ---------- */
+/* one row of picture buttons: every choice is shown on the real crest or shirt */
+function tiles(act, key, list, cur, can, draw) { return `<div class="dtiles" role="group">${list.map(([v, l]) => `<button class="${cur === v ? "on" : ""}" ${can ? `data-a="${act}" data-k="${key}" data-v="${v}"` : "disabled"} aria-pressed="${cur === v}" title="${esc(l)}">${draw(v)}<span>${esc(l)}</span></button>`).join("")}</div>`; }
+const capWord = s => s[0].toUpperCase() + s.slice(1);
+/* ready-made designs in the club's colours */
+function crestIdeas(c) { const [a, b] = c.colors, n = App.ideaPage || 0; return Array.from({ length: 8 }, (_, i) => { const k = defaultCrest({ id: c.id + "idea" + (n * 8 + i), colors: i % 4 === 3 ? [b, a] : [a, b], short: c.short }); return k; }); }
+const KIT_IDEAS = c => { const [a, b] = c.colors, n = App.ideaPage || 0; return Array.from({ length: 6 }, (_, i) => defaultKits({ id: c.id + "kit" + (n * 6 + i), colors: [a, b] })[curTab("kit", "home")]); };
 VIEWS.identity = () => {
   const vc = viewerClub(); const c0 = App.identityClub && G.clubs[App.identityClub] && isComm() ? G.clubs[App.identityClub] : vc;
   if (!c0) return '<div class="empty">Pick a club first.</div>';
@@ -12229,42 +12602,46 @@ VIEWS.identity = () => {
   const gmOwns = vc && vc.human && (App.role === "gm" || App.role === "solo" || (App.role === "commissioner" && vc.human === App.gmId));
   const can = ((c0 === vc && gmOwns) || isComm()) && !(vc && c0 === vc && mgrOnly(vc));
   const womenChoice = gOf(c0) === "f" && c0.parent && G.clubs[c0.parent] ? `<section class="panel" style="margin-bottom:14px"><div class="between" style="flex-wrap:wrap;gap:10px"><div><b>${shared ? "Same identity as " + esc(G.clubs[c0.parent].name) : "Own identity"}</b><div class="small muted">${shared ? "Crest, colours and kits follow the club. Changes here change both teams." : "The women's team has its own crest and kits."}</div></div>${can ? btnGroup("idown", [["0", "Use the club's identity"], ["1", "Separate identity"]], shared ? "0" : "1", "idOwn") : ""}</div></section>` : "";
-  const k = c.crest || defaultCrest(c); const kits = kitsOf(c); const side = curTab("kit", "home"); const kit = kits[side];
-  const sw = (key, val, handler) => `<input type="color" value="${val}" ${can ? `data-c="${handler}" data-k="${key}"` : "disabled"} style="width:52px;height:34px;padding:2px;border:1px solid var(--line);border-radius:6px;background:var(--panel)">`;
-  const opt = (map, cur, handler, key) => `<select ${can ? `data-c="${handler}" data-k="${key}"` : "disabled"}>${Object.entries(map).map(([v, l]) => `<option value="${v}" ${cur === v ? "selected" : ""}>${esc(typeof l === "string" && l.length < 40 ? l : v[0].toUpperCase() + v.slice(1))}</option>`).join("")}</select>`;
-  const sponsor = shirtSponsorName(c), supplier = kitSupplierName(c);
+  const k = { ...(c.crest || defaultCrest(c)) }; delete k.img; const kits = kitsOf(c), side = curTab("kit", "home") === "away" ? "away" : "home", kit = kits[side];
+  const sw = (key, val, handler) => `<input type="color" value="${val}" ${can ? `data-c="${handler}" data-k="${key}"` : "disabled"}>`;
+  const sponsor = shirtSponsorName(c), supplier = kitSupplierName(c), dis = can ? "" : "disabled";
   const other = c0 !== vc ? `<div class="note info small" style="margin-bottom:12px">Commissioner: you are editing ${esc(c.name)}. <button class="lk" data-a="idBack">Back to ${viewerClub() ? esc(viewerClub().name) : "your view"}</button></div>` : "";
+  const ct = curTab("cdes", "ideas"), kt = curTab("kdes", "tpl"), names = m => Object.keys(m).map(s => [s, capWord(s)]);
+  const cBody = ct === "ideas" ? `<p class="small muted">Ready-made designs in your colours. Pick one and change it as you like.</p><div class="dtiles">${crestIdeas(c).map((d, i) => `<button ${can ? `data-a="crestIdea" data-i="${i}"` : "disabled"} aria-label="Design ${i + 1}">${crestSvg(d, 56)}</button>`).join("")}</div><button class="btn sm" data-a="moreIdeas" ${dis}>More ideas</button>`
+    : ct === "shape" ? tiles("crestSet", "shape", names(CREST_SHAPES), k.shape, can, v => crestSvg({ ...k, shape: v }, 44)) + `<h3>Border</h3>` + tiles("crestSet", "border", Object.entries(CREST_BORDERS), k.border || "single", can, v => crestSvg({ ...k, border: v }, 44)) + `<h3>Championship stars</h3>${btnGroup("cstars", [["0", "None"], ["1", "1"], ["2", "2"], ["3", "3"]], String(k.stars || 0), can ? "crestStars" : "none")}`
+    : ct === "pattern" ? tiles("crestSet", "pattern", Object.entries(CREST_PATTERNS), k.pattern, can, v => crestSvg({ ...k, pattern: v }, 44))
+    : ct === "icon" ? tiles("crestSet", "icon", Object.entries(CREST_ICON_NAMES), k.icon, can, v => crestSvg({ ...k, icon: v }, 40))
+    : `<div class="form g2"><label class="f">Letters<input type="text" maxlength="5" value="${esc(k.text || "")}" ${can ? 'data-c="crest" data-k="text"' : "disabled"}></label></div><div class="swrow"><label class="f">Main${sw("c1", k.c1, "crest")}</label><label class="f">Second${sw("c2", k.c2, "crest")}</label><label class="f">Emblem${sw("c3", k.c3, "crest")}</label></div><h3>Colour pairs</h3><div class="dtiles pairs">${CLUB_COLORS.map(([a, b], i) => `<button ${can ? `data-a="crestPair" data-i="${i}"` : "disabled"} aria-label="Colour pair ${i + 1}"><i style="background:linear-gradient(115deg,${a} 50%,${b} 50%)"></i></button>`).join("")}</div>`;
+  const kBody = kt === "tpl" ? tiles("kitSet", "tpl", Object.entries(KIT_TEMPLATES), kit.tpl, can, v => kitSvg({ ...kit, tpl: v }, 48)) : kt === "ideas" ? `<div class="dtiles">${KIT_IDEAS(c).map((d, i) => `<button ${can ? `data-a="kitIdea" data-i="${i}"` : "disabled"} aria-label="Design ${i + 1}">${kitFull(d, 52)}</button>`).join("")}</div><button class="btn sm" data-a="moreIdeas" ${dis}>More ideas</button>`
+    : `<div class="swrow">${[["c1", "Shirt", kit.c1], ["c2", "Pattern", kit.c2], ["sleeves", "Sleeves", kit.sleeves || kit.c1], ["collar", "Collar", kit.collar || kit.c2], ["shorts", "Shorts", kit.shorts || kit.c1], ["socks", "Socks", kit.socks || kit.c1]].map(([q, l, v]) => `<label class="f">${l}${sw(q, v, "kit")}</label>`).join("")}</div><h3>Neckline</h3>${tiles("kitSet", "neck", Object.entries(KIT_COLLARS), kit.neck || "round", can, v => kitSvg({ ...kit, neck: v }, 48))}`;
   return other + womenChoice + `<div class="page-h"><div><h1>Club identity</h1><div class="sub">${esc(c.name)} · design the crest and the kits. Changes show everywhere in the game and on the league website.</div></div>${can ? `<button class="btn" data-a="idRandom">Surprise me</button>` : ""}</div>
-  <div class="cols c2">
+  <section class="idstage" style="--ca:${okHex(k.c1, "#1c6a44")};--cb:${okHex(k.c2, "#ffffff")}"><div class="idc">${crest({ ...c, crest: c.crest && c.crest.img ? c.crest : k }, 150)}</div><div class="idk"><figure>${kitFull(kits.home, 112, sponsor)}<figcaption>Home</figcaption></figure><figure>${kitFull(kits.away, 112, sponsor)}<figcaption>Away</figcaption></figure></div></section>
+  <div class="cols c2" style="align-items:start">
     <section class="panel"><div class="panel-h"><h2>Crest</h2>${c.crest ? `<button class="btn sm ghost" ${can ? 'data-a="crestReset"' : "disabled"}>Reset</button>` : ""}</div>
-      <div class="row" style="gap:22px;align-items:flex-start;flex-wrap:wrap">
-        <div style="padding:14px;background:var(--panel-2);border-radius:10px">${crest({ ...c, crest: k }, 120)}</div>
-        <div class="form" style="flex:1;min-width:220px">
-          <label class="f">Shape${opt(Object.fromEntries(Object.keys(CREST_SHAPES).map(s => [s, s[0].toUpperCase() + s.slice(1)])), k.shape, "crest", "shape")}</label>
-          <label class="f">Pattern${opt(CREST_PATTERNS, k.pattern, "crest", "pattern")}</label>
-          <label class="f">Emblem${opt(Object.fromEntries(Object.keys(CREST_ICONS).map(s => [s, s === "none" ? "Letters only" : s === "anchor" ? "Ship's anchor" : s[0].toUpperCase() + s.slice(1)])), k.icon, "crest", "icon")}</label>
-          <label class="f">Letters<input type="text" maxlength="5" value="${esc(k.text || "")}" ${can ? 'data-c="crest" data-k="text"' : "disabled"}></label>
-          <div class="row" style="gap:10px"><label class="f">Main${sw("c1", k.c1, "crest")}</label><label class="f">Second${sw("c2", k.c2, "crest")}</label><label class="f">Emblem${sw("c3", k.c3, "crest")}</label></div>
-        </div></div>
+      ${btnGroup("cdes", [["ideas", "Ideas"], ["shape", "Shape"], ["pattern", "Pattern"], ["icon", "Emblem"], ["text", "Letters & colours"]], ct)}<div class="dbody">${cBody}</div>
       <hr class="sep"><div class="between" style="flex-wrap:wrap;gap:10px"><div><b class="small">Own logo</b><div class="tiny muted">Upload a PNG, JPG or SVG. It is shrunk to crest size and stored in the league file.</div></div>
-        <div class="row">${k.img ? `<img src="${k.img}" width="34" height="39" style="object-fit:contain"> <button class="btn sm ghost" ${can ? 'data-a="crestNoImg"' : "disabled"}>Remove</button>` : ""}<button class="btn sm" ${can ? 'data-a="crestUpload"' : "disabled"}>Upload logo</button></div></div>
+        <div class="row">${c.crest && c.crest.img ? `<img src="${c.crest.img}" width="34" height="39" style="object-fit:contain" alt=""> <button class="btn sm ghost" ${can ? 'data-a="crestNoImg"' : "disabled"}>Remove</button>` : ""}<button class="btn sm" ${can ? 'data-a="crestUpload"' : "disabled"}>Upload logo</button></div></div>
     </section>
     <section class="panel"><div class="panel-h"><h2>Kits</h2>${btnGroup("kit", [["home", "Home"], ["away", "Away"]], side)}</div>
-      <div class="row" style="gap:22px;align-items:flex-start;flex-wrap:wrap">
-        <div style="padding:10px;background:var(--panel-2);border-radius:10px;text-align:center">${kitSvg(kit, 170, sponsor)}<div class="tiny muted">${supplier ? esc(supplier) + " · " : ""}${sponsor ? "shirt sponsor " + esc(sponsor) : "no shirt sponsor"}</div></div>
-        <div class="form" style="flex:1;min-width:200px">
-          <label class="f">Design${opt(KIT_TEMPLATES, kit.tpl, "kit", "tpl")}</label>
-          <div class="row" style="gap:10px;flex-wrap:wrap"><label class="f">Shirt${sw("c1", kit.c1, "kit")}</label><label class="f">Pattern${sw("c2", kit.c2, "kit")}</label><label class="f">Sleeves${sw("sleeves", kit.sleeves || kit.c1, "kit")}</label><label class="f">Collar${sw("collar", kit.collar || kit.c2, "kit")}</label></div>
-          <p class="tiny muted">The shirt sponsor comes from your current sponsorship deal (Sponsors page).</p>
-        </div></div>
-      <hr class="sep"><div class="row" style="gap:18px;justify-content:center">${kitSvg(kits.home, 80, sponsor)}${kitSvg(kits.away, 80, sponsor)}</div>
+      ${btnGroup("kdes", [["tpl", "Design"], ["ideas", "Ideas"], ["col", "Colours & neckline"]], kt)}<div class="dbody">${kBody}</div>
+      <p class="tiny muted">${supplier ? esc(supplier) + " · " : ""}${sponsor ? "shirt sponsor " + esc(sponsor) : "no shirt sponsor"}</p>
+      <p class="tiny muted">The shirt sponsor comes from your current sponsorship deal (Sponsors page).</p>
     </section></div>`;
 };
-C.crest = el => { const c = identityClub(); const k = c.crest || (c.crest = defaultCrest(c)); k[el.dataset.k] = el.value; if (el.dataset.k === "c1" || el.dataset.k === "c2") c.colors = [k.c1, k.c2]; touch(); rerender(); };
+const ownCrest = c => { const k = c.crest || (c.crest = defaultCrest(c)); return k; };
+const crestDone = (c, k) => { c.colors = [k.c1, k.c2]; touch(); rerender(); };
+A.crestSet = d => { const c = identityClub(), k = ownCrest(c); k[d.k] = d.v; delete k.img; if (d.k === "pattern") { const b = crestBack(k); if (Math.abs(luma(b) - luma(k.c3)) < .22) k.c3 = crestInk(b, b === k.c2 ? k.c1 : k.c2); } crestDone(c, k); };
+A.crestStars = d => { const c = identityClub(), k = ownCrest(c); k.stars = +d.v; delete k.img; crestDone(c, k); };
+A.crestIdea = d => { const c = identityClub(), k = crestIdeas(c)[+d.i]; c.crest = k; crestDone(c, k); };
+A.crestPair = d => { const c = identityClub(), k = ownCrest(c), [a, b] = CLUB_COLORS[+d.i]; k.c1 = a; k.c2 = b; delete k.img; const q = crestBack(k); k.c3 = crestInk(q, q === b ? a : b); crestDone(c, k); };
+A.moreIdeas = () => { App.ideaPage = ((App.ideaPage || 0) + 1) % 50; rerender(); };
+A.kitSet = d => { const c = identityClub(); kitsOf(c)[curTab("kit", "home")][d.k] = d.v; touch(); rerender(); };
+A.kitIdea = d => { const c = identityClub(); kitsOf(c)[curTab("kit", "home")] = KIT_IDEAS(c)[+d.i]; touch(); rerender(); };
+C.crest = el => { const c = identityClub(); const k = c.crest || (c.crest = defaultCrest(c)); k[el.dataset.k] = el.value; delete k.img; if (el.dataset.k === "c1" || el.dataset.k === "c2") c.colors = [k.c1, k.c2]; touch(); rerender(); };
 C.kit = el => { const c = identityClub(); const kits = kitsOf(c); kits[curTab("kit", "home")][el.dataset.k] = el.value; touch(); rerender(); };
 A.crestReset = () => { const c = identityClub(); delete c.crest; touch(); rerender(); };
 A.crestNoImg = () => { const c = identityClub(); if (c.crest) delete c.crest.img; touch(); rerender(); };
-A.idRandom = () => { const c = identityClub(); const col = pick(CLUB_COLORS); c.colors = [...col]; c.crest = { shape: pick(Object.keys(CREST_SHAPES)), pattern: pick(Object.keys(CREST_PATTERNS)), c1: col[0], c2: col[1], c3: luma(col[0]) > .6 ? "#1b1b1b" : "#ffffff", icon: pick(Object.keys(CREST_ICONS)), text: c.short }; c.kits = defaultKits(c); c.kits.home.tpl = pick(Object.keys(KIT_TEMPLATES)); touch(); rerender(); };
+A.idRandom = () => { const c = identityClub(); const col = pick(CLUB_COLORS); c.colors = [...col]; const q = { id: randomId(8), colors: [...col], short: c.short }; c.crest = defaultCrest(q); c.kits = defaultKits(q); touch(); rerender(); };
 A.crestUpload = () => {
   const inp = document.getElementById("file-in"); inp.value = ""; inp.accept = "image/*";
   inp.onchange = () => { const f = inp.files[0]; if (!f) return; if (f.size > 4e6) { toast("That image is too large (max 4 MB)"); return; }
@@ -15763,6 +16140,10 @@ addDict([["Not enough data yet — check back after a few weeks.", "Noch nicht g
 I18N_RX.unshift([/^bonus: \+(.+) for winning the league$/, "Bonus: +$1 für die Meisterschaft", "bonus: +$1 voor het kampioenschap"], [/^bonus: \+(.+) for winning the cup$/, "Bonus: +$1 für den Pokalsieg", "bonus: +$1 voor de bekerwinst"], [/^bonus: \+(.+) for a top-half finish$/, "Bonus: +$1 für die obere Tabellenhälfte", "bonus: +$1 voor de bovenste helft"], [/^bonus: \+(.+) for a top-4 finish$/, "Bonus: +$1 für einen Platz unter den ersten vier", "bonus: +$1 voor een plek bij de eerste vier"], [/^bonus: \+(.+) for promotion$/, "Bonus: +$1 für den Aufstieg", "bonus: +$1 voor promotie"]);
 addDict([["No cost", "Kostenlos", "Gratis"]]);
 
+addDict([["Shield","Schild","Schild"],["Swiss","Schweizer Schild","Zwitsers schild"],["Curved","Geschwungen","Gebogen"],["Oval","Oval","Ovaal"],["Hexagon","Sechseck","Zeshoek"],["Pennant","Wimpel","Wimpel"],["Square","Quadratisch","Vierkant"],["Top bar","Balken oben","Balk boven"],["Bottom","Unterer Teil","Onderkant"],["Ring","Ring","Ring"],["Cross","Kreuz","Kruis"],["Diagonal cross","Schrägkreuz","Schuin kruis"],["Diagonal halves","Diagonal geteilt","Diagonaal gedeeld"],["Checks","Karos","Ruitjes"],["Rays","Strahlen","Stralen"],["Lozenges","Rauten","Ruiten"],["Border","Rand","Rand"],["Single line","Einfache Linie","Enkele lijn"],["Double line","Doppelte Linie","Dubbele lijn"],["Bold","Kräftig","Dik"],["No border","Ohne Rand","Geen rand"],["Championship stars","Meistersterne","Kampioenssterren"],
+["Castle","Burg","Kasteel"],["Lion","Löwe","Leeuw"],["Bull","Stier","Stier"],["Bear","Bär","Beer"],["Wolf","Wolf","Wolf"],["Horse","Pferd","Paard"],["Bee","Biene","Bij"],["Fish","Fisch","Vis"],["Ship","Schiff","Schip"],["Key","Schlüssel","Sleutel"],["Wheel","Rad","Wiel"],["Cannon","Kanone","Kanon"],["Hammers","Hämmer","Hamers"],["Trident","Dreizack","Drietand"],["Flame","Flamme","Vlam"],["Lightning","Blitz","Bliksem"],["Sun","Sonne","Zon"],["Mountains","Berge","Bergen"],["Fir tree","Tanne","Dennenboom"],["Tree","Baum","Boom"],["Palm tree","Palme","Palmboom"],["Lily","Lilie","Lelie"],["Rose","Rose","Roos"],["Bridge","Brücke","Brug"],["Cathedral","Dom","Kathedraal"],["Lighthouse","Leuchtturm","Vuurtoren"],
+["Thin hoops","Schmale Querstreifen","Smalle horizontale strepen"],["Shoulders","Schultern","Schouders"],["Side panels","Seitenstreifen","Zijvlakken"],["Fade","Farbverlauf","Kleurverloop"],["Round neck","Rundhals","Ronde hals"],["V-neck","V-Ausschnitt","V-hals"],["Polo collar","Polokragen","Polokraag"],["Neckline","Kragenform","Halslijn"],["Shorts","Hose","Broek"],["Socks","Stutzen","Kousen"],["Ideas","Ideen","Ideeën"],["More ideas","Weitere Ideen","Meer ideeën"],["Letters & colours","Buchstaben & Farben","Letters & kleuren"],["Colours & neckline","Farben & Kragen","Kleuren & hals"],["Colour pairs","Farbpaare","Kleurencombinaties"],["Ready-made designs in your colours. Pick one and change it as you like.","Fertige Entwürfe in deinen Farben. Such dir einen aus und ändere ihn nach Belieben.","Kant-en-klare ontwerpen in jouw kleuren. Kies er een en pas het aan zoals je wilt."],
+["Model the top divisions on real football","Die höchsten Ligen dem echten Fußball nachempfinden","De hoogste divisies op het echte voetbal baseren"],["Germany, England, Spain, Italy and France: clubs, squads, strengths, ages and stadiums follow the 2025/26 season. All names are invented. Works for first seasons from 2024 to 2028.","Deutschland, England, Spanien, Italien und Frankreich: Vereine, Kader, Stärken, Alter und Stadien orientieren sich an der Saison 2025/26. Alle Namen sind erfunden. Funktioniert bei einem Start zwischen 2024 und 2028.","Duitsland, Engeland, Spanje, Italië en Frankrijk: clubs, selecties, sterktes, leeftijden en stadions volgen het seizoen 2025/26. Alle namen zijn verzonnen. Werkt bij een start tussen 2024 en 2028."]]);
 /* 21 GENERATED TEXT (part F) — appointments, objectives, owners */
 genDict([
   ["{} appoint {} as general manager", "{1} ernennt {2} zum Manager", "{1} benoemt {2} tot manager"],
